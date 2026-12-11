@@ -7,7 +7,14 @@ export async function connectDatabase(customUri) {
   const uri = customUri ?? env.mongoUri;
 
   if (uri) {
-    await mongoose.connect(uri);
+    try {
+      await mongoose.connect(uri, { serverSelectionTimeoutMS: 15000 });
+    } catch (err) {
+      const hint =
+        'Check that this host IP is allowed in MongoDB Atlas: Network Access -> IP Access List. ' +
+        'Render does not use a fixed IP, so add 0.0.0.0/0 for a demo, or use a paid static IP.';
+      throw new Error(`MongoDB connection failed. ${hint} Cause: ${err.message}`, { cause: err });
+    }
     return { mode: 'external', uri };
   }
 
