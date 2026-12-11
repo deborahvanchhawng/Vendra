@@ -8,6 +8,11 @@ import { uploadProductImage } from '../services/cloudinaryService.js';
 const router = express.Router();
 router.use(authenticate);
 
+// User text must never be treated as a regular expression.
+function escapeRegex(text) {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function normalizeList(val) {
   if (Array.isArray(val)) return val.map((v) => String(v).trim()).filter(Boolean);
   if (typeof val === 'string') {
@@ -31,7 +36,7 @@ router.get('/', async (req, res, next) => {
       filter.availability = availability;
     }
     if (search) {
-      const regex = new RegExp(String(search).trim(), 'i');
+      const regex = new RegExp(escapeRegex(String(search).trim().slice(0, 100)), 'i');
       filter.$or = [{ name: regex }, { description: regex }, { category: regex }, { sku: regex }];
     }
 

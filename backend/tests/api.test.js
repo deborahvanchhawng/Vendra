@@ -2,6 +2,10 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { connectDatabase, disconnectDatabase } from '../src/config/db.js';
+import { env } from '../src/config/env.js';
+import { Order } from '../src/models/Order.js';
+import { Product } from '../src/models/Product.js';
+import { releaseExpiredOrders } from '../src/services/inventoryService.js';
 import { createApp } from '../src/app.js';
 
 let app;
@@ -10,6 +14,9 @@ let employeeToken;
 let productId;
 
 before(async () => {
+  // Keep tests offline: no live Gemini call and no remote AI bridge.
+  env.geminiApiKey = '';
+  env.aiServiceUrl = '';
   await connectDatabase('');
   app = createApp();
 });
@@ -268,5 +275,241 @@ describe('Vendra AutoCommerce Backend Integration Tests', () => {
     assert.equal(p.totalStock, 12);
     assert.equal(p.availableStock, 11);
     assert.equal(p.availability, 'In Stock');
+  });
+
+  it('releases reserved stock when a pending order expires', async () => {
+    const prodRes = await request(app)
+      .post('/api/products')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ name: 'Expiry Test Shirt', category: 'Shirts', price: 499, totalStock: 2 });
+    assert.equal(prodRes.status, 201);
+    const expiryProductId = prodRes.body.product._id;
+
+    const orderRes = await request(app)
+      .post('/api/orders')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({
+        items: [{ productId: expiryProductId, quantity: 2 }],
+        customerName: 'Late Customer',
+        customerPhone: '9000000001',
+        deliveryAddress: '5 Expiry Lane, Delhi',
+        paymentMethod: 'UPI',
+      });
+    assert.equal(orderRes.status, 201);
+    assert.equal(orderRes.body.order.stockReserved, true);
+
+    await Order.updateOne(
+      { _id: orderRes.body.order._id },
+      { $set: { expiresAt: new Date(Date.now() - 60 * 1000) } }
+    );
+
+    const released = await releaseExpiredOrders();
+    assert.ok(released.some((id) => String(id) === String(orderRes.body.order._id)));
+
+    const inv = await request(app)
+      .get('/api/products')
+      .set('Authorization', `Bearer ${managerToken}`);
+    const restored = inv.body.products.find((p) => p._id === expiryProductId);
+    assert.equal(restored.reservedStock, 0);
+    assert.equal(restored.availableStock, 2);
+
+    const cancelled = await Order.findById(orderRes.body.order._id).lean();
+    assert.equal(cancelled.orderStatus, 'Cancelled');
+    assert.ok(cancelled.stockReleased);
+    assert.ok(cancelled.expiredAt);
+
+    // A second sweep must not release the same order again.
+    const secondSweep = await releaseExpiredOrders();
+    assert.equal(secondSweep.length, 0);
+  });
+
+  it('rejects a repeated AI order request and keeps the business from the conversation', async () => {
+    const prodRes = await request(app)
+      .post('/api/products')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ name: 'Idempotent Tee', category: 'Shirts', price: 899, totalStock: 5 });
+    assert.equal(prodRes.status, 201);
+    const idemProductId = prodRes.body.product._id;
+
+    const convRes = await request(app)
+      .post('/api/conversations')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ customerName: 'Ravi', customerHandle: '@ravi.dm', channel: 'instagram' });
+    assert.equal(convRes.status, 201);
+    const convId = convRes.body.conversation._id;
+
+    const payload = {
+      conversationId: convId,
+      idempotencyKey: `conv:${convId}:1`,
+      items: [{ productId: idemProductId, quantity: 2 }],
+      customerName: 'Ravi',
+      customerPhone: '9000000002',
+      deliveryAddress: '9 Retry Road, Pune',
+      paymentMethod: 'UPI',
+    };
+
+    const first = await request(app)
+      .post('/api/internal/orders')
+      .set('x-internal-secret', env.aiInternalSecret)
+      .send(payload);
+    assert.equal(first.status, 201);
+
+    const second = await request(app)
+      .post('/api/internal/orders')
+      .set('x-internal-secret', env.aiInternalSecret)
+      .send(payload);
+    assert.equal(second.status, 201);
+    assert.equal(second.body.order.orderNumber, first.body.order.orderNumber);
+
+    const inv = await request(app)
+      .get('/api/products')
+      .set('Authorization', `Bearer ${managerToken}`);
+    const after = inv.body.products.find((p) => p._id === idemProductId);
+    assert.equal(after.reservedStock, 2);
+    assert.equal(after.availableStock, 3);
+
+    // A request with no conversation is refused.
+    const noConv = await request(app)
+      .post('/api/internal/orders')
+      .set('x-internal-secret', env.aiInternalSecret)
+      .send({ ...payload, conversationId: undefined });
+    assert.equal(noConv.status, 400);
+  });
+
+  it('rejects unsigned Meta webhook calls and unverified payment webhooks', async () => {
+    const health = await request(app).get('/api/health');
+    assert.equal(health.status, 200);
+    assert.equal(health.body.database, 'up');
+
+    // With no app secret, even a development server rejects the call.
+    const previousSecret = env.metaAppSecret;
+    env.metaAppSecret = '';
+    try {
+      const unconfigured = await request(app)
+        .post('/api/webhooks/meta')
+        .send({ pageId: 'page_1', senderId: 'user_1', messageText: 'Hi' });
+      assert.equal(unconfigured.status, 503);
+    } finally {
+      env.metaAppSecret = previousSecret;
+    }
+
+    env.metaAppSecret = 'test_meta_app_secret';
+    try {
+      const unsigned = await request(app)
+        .post('/api/webhooks/meta')
+        .send({ pageId: 'page_1', senderId: 'user_1', messageText: 'Hi' });
+      assert.equal(unsigned.status, 403);
+
+      const wrongSignature = await request(app)
+        .post('/api/webhooks/meta')
+        .set('x-hub-signature-256', 'sha256=deadbeef')
+        .send({ pageId: 'page_1', senderId: 'user_1', messageText: 'Hi' });
+      assert.equal(wrongSignature.status, 403);
+    } finally {
+      env.metaAppSecret = previousSecret;
+    }
+
+    const previousRazorpaySecret = env.razorpayKeySecret;
+    env.razorpayKeySecret = 'test_razorpay_secret';
+    try {
+      const badSignature = await request(app).post('/api/webhooks/razorpay').send({
+        orderNumber: 'VND-00000000',
+        event: 'payment.captured',
+        paymentId: 'pay_1',
+        razorpayOrderId: 'order_1',
+        signature: 'not-valid',
+      });
+      assert.equal(badSignature.status, 400);
+    } finally {
+      env.razorpayKeySecret = previousRazorpaySecret;
+    }
+  });
+
+  it('rolls back a confirmation when one item cannot be deducted', async () => {
+    const productA = await request(app)
+      .post('/api/products')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ name: 'Rollback Shirt A', category: 'Shirts', price: 700, totalStock: 4 });
+    const productB = await request(app)
+      .post('/api/products')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ name: 'Rollback Shirt B', category: 'Shirts', price: 800, totalStock: 2 });
+    assert.equal(productA.status, 201);
+    assert.equal(productB.status, 201);
+
+    const idA = productA.body.product._id;
+    const idB = productB.body.product._id;
+
+    const orderRes = await request(app)
+      .post('/api/orders')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({
+        items: [
+          { productId: idA, quantity: 1 },
+          { productId: idB, quantity: 1 },
+        ],
+        customerName: 'Rollback Customer',
+        customerPhone: '9000000003',
+        deliveryAddress: '7 Undo Street, Nashik',
+        paymentMethod: 'UPI',
+      });
+    assert.equal(orderRes.status, 201);
+    const orderId = orderRes.body.order._id;
+
+    // Simulate stock losing the reserved unit after the order was placed.
+    await Product.updateOne(
+      { _id: idB },
+      { $set: { totalStock: 0, reservedStock: 0, availableStock: 0, availability: 'Out of Stock' } }
+    );
+
+    const confirm = await request(app)
+      .post(`/api/orders/${orderId}/confirm`)
+      .set('Authorization', `Bearer ${managerToken}`);
+    assert.equal(confirm.status, 409);
+
+    const orderAfter = await Order.findById(orderId).lean();
+    assert.equal(orderAfter.orderStatus, 'Pending');
+    assert.equal(orderAfter.stockDeducted, false);
+    assert.equal(orderAfter.confirmedAt, null);
+
+    // Item A was deducted first, then put back by the rollback.
+    const inv = await request(app)
+      .get('/api/products')
+      .set('Authorization', `Bearer ${managerToken}`);
+    const afterA = inv.body.products.find((p) => p._id === idA);
+    assert.equal(afterA.totalStock, 4);
+    assert.equal(afterA.reservedStock, 1);
+    assert.equal(afterA.availableStock, 3);
+    assert.equal(afterA.soldStock, 0);
+
+    // The order can be confirmed again once the reserved unit is back.
+    await Product.updateOne(
+      { _id: idB },
+      { $set: { totalStock: 1, reservedStock: 1, availableStock: 0, availability: 'Out of Stock' } }
+    );
+    const retry = await request(app)
+      .post(`/api/orders/${orderId}/confirm`)
+      .set('Authorization', `Bearer ${managerToken}`);
+    assert.equal(retry.status, 200);
+    assert.equal(retry.body.order.orderStatus, 'Confirmed');
+
+    await request(app)
+      .post(`/api/orders/${orderId}/cancel`)
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ reason: 'Test cleanup' });
+  });
+
+  it('rate-limits repeated login failures', async () => {
+    const attempts = [];
+    for (let i = 0; i < 32; i += 1) {
+      attempts.push(
+        request(app).post('/api/auth/login').send({
+          email: 'nobody@example.com',
+          password: 'wrong-password',
+        })
+      );
+    }
+    const results = await Promise.all(attempts);
+    assert.ok(results.some((r) => r.status === 429));
   });
 });

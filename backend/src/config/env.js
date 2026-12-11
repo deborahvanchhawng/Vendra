@@ -12,6 +12,7 @@ export const env = {
   mongoUri: process.env.MONGODB_URI || '',
   jwtSecret: process.env.JWT_SECRET || 'vendra_autocommerce_dev_secret_key_2026',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  corsOrigin: process.env.CORS_ORIGIN || '',
   aiServiceUrl: process.env.AI_SERVICE_URL || '',
   aiInternalSecret: process.env.AI_INTERNAL_SECRET || 'vendra_internal_bridge_secret',
   geminiApiKey: process.env.GEMINI_API_KEY || '',
@@ -22,4 +23,25 @@ export const env = {
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
   metaWebhookVerifyToken: process.env.META_WEBHOOK_VERIFY_TOKEN || 'vendra_meta_verify_token',
+  metaAppSecret: process.env.META_APP_SECRET || '',
 };
+
+// Never start in production with the shared development secrets.
+if (env.nodeEnv === 'production') {
+  const missingSecrets = [];
+  if (!process.env.JWT_SECRET) missingSecrets.push('JWT_SECRET');
+  if (!process.env.AI_INTERNAL_SECRET) missingSecrets.push('AI_INTERNAL_SECRET');
+  if (!process.env.META_WEBHOOK_VERIFY_TOKEN) missingSecrets.push('META_WEBHOOK_VERIFY_TOKEN');
+  if (missingSecrets.length > 0) {
+    throw new Error(
+      `Missing required environment variables for production: ${missingSecrets.join(', ')}`
+    );
+  }
+
+  if (!env.metaAppSecret) {
+    console.warn('[Config] META_APP_SECRET is not set. Meta webhook calls will be rejected.');
+  }
+  if (!env.razorpayKeySecret) {
+    console.warn('[Config] RAZORPAY_KEY_SECRET is not set. Payment webhook calls will be rejected.');
+  }
+}

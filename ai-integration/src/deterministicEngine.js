@@ -1,4 +1,4 @@
-import { buildInventoryTrace, formatCurrency } from './prompts.js';
+import { buildInventoryTrace, buildOrderIdempotencyKey, formatCurrency } from './prompts.js';
 
 export async function runDeterministicEngine({
   business,
@@ -313,6 +313,7 @@ export async function runDeterministicEngine({
             ? 'facebook_dm'
             : 'ai_assistant',
       conversationId: conversation._id,
+      idempotencyKey: buildOrderIdempotencyKey(conversation),
     });
 
     conversationStatus = 'Order Placed';

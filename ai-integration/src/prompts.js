@@ -2,6 +2,15 @@ export function formatCurrency(amount, currency = 'INR') {
   return currency === 'USD' ? `$${amount}` : `₹${amount}`;
 }
 
+/**
+ * One key per conversation turn, so a retried request cannot place the order twice.
+ */
+export function buildOrderIdempotencyKey(conversation) {
+  if (!conversation?._id) return null;
+  const turn = Array.isArray(conversation.messages) ? conversation.messages.length : 0;
+  return `conv:${conversation._id}:${turn}`;
+}
+
 export function buildInventoryTrace(products = []) {
   return products.map((p) => ({
     productId: p._id,

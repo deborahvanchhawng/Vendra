@@ -9,6 +9,28 @@ import { handlePaymentFailure } from '../services/inventoryService.js';
 
 const router = express.Router();
 
+function safeEqual(a, b) {
+  const bufA = Buffer.from(String(a), 'utf8');
+  const bufB = Buffer.from(String(b), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * Checks the Meta signature on the raw request body.
+ * An unsigned or badly signed call is always rejected.
+ */
+function verifyMetaSignature(req) {
+  const header = req.get('x-hub-signature-256') || '';
+  if (!header.startsWith('sha256=')) return false;
+
+  const rawBody = req.rawBody;
+  if (!rawBody) return false;
+
+  const expected = crypto.createHmac('sha256', env.metaAppSecret).update(rawBody).digest('hex');
+  return safeEqual(header.slice('sha256='.length), expected);
+}
+
 /**
  * Meta (Instagram & Facebook Messenger) Webhook Verification Endpoint
  */
@@ -28,6 +50,16 @@ router.get('/meta', async (req, res) => {
  */
 router.post('/meta', async (req, res, next) => {
   try {
+    // No secret means no way to prove the call came from Meta. Reject it.
+    if (!env.metaAppSecret) {
+      console.error('[Webhook] META_APP_SECRET is not set. Rejecting Meta webhook call.');
+      return res.status(503).json({ error: 'Meta webhook is not configured on this server.' });
+    }
+
+    if (!verifyMetaSignature(req)) {
+      return res.status(403).json({ error: 'Invalid webhook signature.' });
+    }
+
     const { pageId, senderId, senderName, channel = 'instagram', messageText } = req.body;
     if (!pageId || !messageText) {
       return res.status(400).json({ error: 'pageId and messageText are required.' });
@@ -72,31 +104,40 @@ router.post('/meta', async (req, res, next) => {
 });
 
 /**
- * Razorpay-Ready Payment Verification Webhook
+ * Razorpay-Ready Payment Verification Webhook.
+ * Never marks an order Paid without a valid signature.
  */
 router.post('/razorpay', async (req, res, next) => {
   try {
+    if (!env.razorpayKeySecret) {
+      return res.status(503).json({ error: 'Payment webhook is not configured on this server.' });
+    }
+
     const { orderNumber, event, paymentId, signature, razorpayOrderId } = req.body;
     if (!orderNumber) {
       return res.status(400).json({ error: 'orderNumber is required.' });
+    }
+    if (!signature || !razorpayOrderId || !paymentId) {
+      return res.status(400).json({ error: 'Missing payment signature fields.' });
+    }
+
+    const expected = crypto
+      .createHmac('sha256', env.razorpayKeySecret)
+      .update(`${razorpayOrderId}|${paymentId}`)
+      .digest('hex');
+    if (!safeEqual(signature, expected)) {
+      return res.status(400).json({ error: 'Invalid payment signature.' });
     }
 
     const order = await Order.findOne({ orderNumber });
     if (!order) return res.status(404).json({ error: 'Order not found.' });
 
-    if (env.razorpayKeySecret && signature && razorpayOrderId && paymentId) {
-      const expected = crypto
-        .createHmac('sha256', env.razorpayKeySecret)
-        .update(`${razorpayOrderId}|${paymentId}`)
-        .digest('hex');
-      if (expected !== signature) {
-        return res.status(400).json({ error: 'Invalid payment signature.' });
-      }
-    }
-
     if (event === 'payment.captured') {
+      if (order.paymentStatus === 'Paid' && order.paymentReference === paymentId) {
+        return res.json({ ok: true, order });
+      }
       order.paymentStatus = 'Paid';
-      order.paymentReference = paymentId || `RZP-${Date.now()}`;
+      order.paymentReference = paymentId;
       await order.save();
       return res.json({ ok: true, order });
     }

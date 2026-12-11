@@ -1,5 +1,10 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import { buildInventoryTrace, buildSystemInstruction, formatCurrency } from './prompts.js';
+import {
+  buildInventoryTrace,
+  buildOrderIdempotencyKey,
+  buildSystemInstruction,
+  formatCurrency,
+} from './prompts.js';
 
 export async function runGeminiEngine({
   apiKey,
@@ -133,6 +138,7 @@ export async function runGeminiEngine({
                 ? 'facebook_dm'
                 : 'ai_assistant',
           conversationId: conversation._id,
+          idempotencyKey: buildOrderIdempotencyKey(conversation),
         });
 
         return {

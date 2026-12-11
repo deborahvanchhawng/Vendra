@@ -65,6 +65,7 @@ const orderSchema = new mongoose.Schema(
       ],
       default: 'Awaiting Confirmation',
     },
+    idempotencyKey: { type: String, default: null, trim: true },
     stockReserved: { type: Boolean, default: false },
     stockDeducted: { type: Boolean, default: false },
     stockReleased: { type: Boolean, default: false },
@@ -73,11 +74,17 @@ const orderSchema = new mongoose.Schema(
     expiresAt: { type: Date, default: () => new Date(Date.now() + 24 * 60 * 60 * 1000) },
     confirmedAt: { type: Date, default: null },
     cancelledAt: { type: Date, default: null },
+    expiredAt: { type: Date, default: null },
     deliveredAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
 
 orderSchema.index({ businessId: 1, createdAt: -1 });
+// One order per AI request key. Orders without a key stay out of the index.
+orderSchema.index(
+  { businessId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } }
+);
 
 export const Order = mongoose.model('Order', orderSchema);

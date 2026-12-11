@@ -6,9 +6,13 @@ import { env } from '../config/env.js';
 import { Business } from '../models/Business.js';
 import { User } from '../models/User.js';
 import { authenticate } from '../middleware/auth.js';
+import { rateLimit } from '../middleware/rateLimit.js';
 import { seedSampleCatalogForBusiness } from '../services/seedService.js';
 
 const router = express.Router();
+
+// Slows down password guessing and reset-code guessing.
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyPrefix: 'auth' });
 
 function signToken(user) {
   return jwt.sign(
@@ -18,7 +22,18 @@ function signToken(user) {
   );
 }
 
-router.post('/register', async (req, res, next) => {
+function hashResetCode(code) {
+  return crypto.createHash('sha256').update(String(code).trim().toUpperCase()).digest('hex');
+}
+
+function sameHash(a, b) {
+  const bufA = Buffer.from(String(a), 'utf8');
+  const bufB = Buffer.from(String(b), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+router.post('/register', authLimiter, async (req, res, next) => {
   try {
     const {
       name,
@@ -76,7 +91,7 @@ router.post('/register', async (req, res, next) => {
   }
 });
 
-router.post('/login', async (req, res, next) => {
+router.post('/login', authLimiter, async (req, res, next) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -106,7 +121,7 @@ router.post('/login', async (req, res, next) => {
   }
 });
 
-router.post('/forgot-password', async (req, res, next) => {
+router.post('/forgot-password', authLimiter, async (req, res, next) => {
   try {
     const { email } = req.body;
     if (!email) {
@@ -120,8 +135,9 @@ router.post('/forgot-password', async (req, res, next) => {
       });
     }
 
-    const resetToken = crypto.randomBytes(3).toString('hex').toUpperCase();
-    user.resetPasswordToken = resetToken;
+    const resetToken = crypto.randomBytes(4).toString('hex').toUpperCase();
+    // Only the hash is stored, so a database leak does not reveal reset codes.
+    user.resetPasswordToken = hashResetCode(resetToken);
     user.resetPasswordExpires = new Date(Date.now() + 30 * 60 * 1000);
     await user.save();
 
@@ -135,7 +151,7 @@ router.post('/forgot-password', async (req, res, next) => {
   }
 });
 
-router.post('/reset-password', async (req, res, next) => {
+router.post('/reset-password', authLimiter, async (req, res, next) => {
   try {
     const { email, resetCode, newPassword } = req.body;
     if (!email || !resetCode || !newPassword) {
@@ -147,11 +163,10 @@ router.post('/reset-password', async (req, res, next) => {
 
     const user = await User.findOne({
       email: String(email).toLowerCase().trim(),
-      resetPasswordToken: String(resetCode).trim().toUpperCase(),
       resetPasswordExpires: { $gt: new Date() },
     });
 
-    if (!user) {
+    if (!user || !user.resetPasswordToken || !sameHash(hashResetCode(resetCode), user.resetPasswordToken)) {
       return res.status(400).json({ error: 'Invalid or expired reset code.' });
     }
 

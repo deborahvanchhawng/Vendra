@@ -1,6 +1,11 @@
 import express from 'express';
 import { env } from '../config/env.js';
 import { Product } from '../models/Product.js';
+
+function escapeRegex(text) {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+import { Conversation } from '../models/Conversation.js';
 import { createOrderRecord } from '../services/orderService.js';
 
 const router = express.Router();
@@ -31,7 +36,7 @@ export async function searchLiveInventory(businessId, queryText = '') {
         if (normalized.includes(c.toLowerCase())) score += 2;
       }
       for (const s of p.sizes || []) {
-        if (new RegExp(`\\b${s.toLowerCase()}\\b`, 'i').test(normalized)) score += 1;
+        if (new RegExp(`\\b${escapeRegex(s.toLowerCase())}\\b`, 'i').test(normalized)) score += 1;
       }
       return { product: p, score };
     })
@@ -57,7 +62,25 @@ router.post('/inventory/search', async (req, res, next) => {
 
 router.post('/orders', async (req, res, next) => {
   try {
-    const order = await createOrderRecord(req.body);
+    const { conversationId, businessId: claimedBusinessId, ...payload } = req.body;
+    if (!conversationId) {
+      return res.status(400).json({ error: 'conversationId is required.' });
+    }
+
+    // The business is taken from the stored conversation, never from the AI request.
+    const conversation = await Conversation.findById(conversationId).select('businessId').lean();
+    if (!conversation) {
+      return res.status(404).json({ error: 'Conversation not found.' });
+    }
+    if (claimedBusinessId && String(claimedBusinessId) !== String(conversation.businessId)) {
+      return res.status(403).json({ error: 'businessId does not match the conversation.' });
+    }
+
+    const order = await createOrderRecord({
+      ...payload,
+      businessId: conversation.businessId,
+      conversationId: conversation._id,
+    });
     res.status(201).json({ order });
   } catch (err) {
     next(err);

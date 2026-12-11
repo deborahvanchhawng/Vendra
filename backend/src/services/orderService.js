@@ -22,9 +22,17 @@ export async function createOrderRecord({
   sourceChannel = 'manual',
   conversationId = null,
   notes = '',
+  idempotencyKey = null,
 }) {
   if (!customerName || !customerPhone || !deliveryAddress) {
     throw new AppError('Customer name, phone number, and delivery address are required.', 400);
+  }
+
+  // A repeated request from the AI returns the first order instead of reserving stock twice.
+  const normalizedKey = typeof idempotencyKey === 'string' ? idempotencyKey.trim().slice(0, 200) : '';
+  if (normalizedKey) {
+    const existingOrder = await Order.findOne({ businessId, idempotencyKey: normalizedKey });
+    if (existingOrder) return existingOrder;
   }
 
   const business = await Business.findById(businessId);
@@ -82,6 +90,7 @@ export async function createOrderRecord({
       paymentStatus,
       orderStatus: 'Pending',
       deliveryStatus: 'Awaiting Confirmation',
+      idempotencyKey: normalizedKey || null,
       stockReserved: true,
       stockDeducted: false,
       stockReleased: false,
@@ -110,6 +119,13 @@ export async function createOrderRecord({
         await Product.updateOne({ _id: restored._id }, { $set: { availability } });
       }
     }
+
+    // Two identical requests raced past the check above. Stock is already released.
+    if (err?.code === 11000 && normalizedKey) {
+      const existingOrder = await Order.findOne({ businessId, idempotencyKey: normalizedKey });
+      if (existingOrder) return existingOrder;
+    }
+
     throw err;
   }
 }

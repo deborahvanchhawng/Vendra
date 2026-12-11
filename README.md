@@ -193,6 +193,8 @@ Open **http://localhost:5173** in your browser. On first boot with an empty data
 | `RAZORPAY_KEY_SECRET` | *(empty)* | No | Razorpay key secret for HMAC webhook signature verification |
 | `RAZORPAY_WEBHOOK_SECRET` | *(empty)* | No | Razorpay webhook secret |
 | `META_WEBHOOK_VERIFY_TOKEN` | `vendra_meta_verify_token` | No | Verification token for Meta `GET /api/webhooks/meta` handshake |
+| `META_APP_SECRET` | *(empty)* | Prod | Verifies the `X-Hub-Signature-256` header on `POST /api/webhooks/meta`. Unsigned calls are rejected in production. |
+| `CORS_ORIGIN` | *(empty)* | No | Comma-separated browser origins. Empty allows all origins (local dev only). |
 
 ---
 

@@ -169,6 +169,7 @@ export async function confirmOrderAndDeductStock(businessId, orderId, managerNam
     throw new AppError(`Cannot confirm order in status "${existing.orderStatus}".`, 400);
   }
 
+  const appliedItems = [];
   for (const item of order.items) {
     const updateQuery = order.stockReserved
       ? {
@@ -189,9 +190,55 @@ export async function confirmOrderAndDeductStock(businessId, orderId, managerNam
       : { totalStock: -item.quantity, availableStock: -item.quantity, soldStock: item.quantity };
 
     const updatedProduct = await Product.findOneAndUpdate(updateQuery, { $inc: incOps }, { new: true });
-    if (updatedProduct) {
-      await syncProductAvailability(updatedProduct, businessId);
+
+    if (!updatedProduct) {
+      // Never keep an order confirmed when its stock was not deducted.
+      // Undo the items already applied in this order, then put the order back to Pending.
+      for (const done of appliedItems) {
+        const reverseOps = order.stockReserved
+          ? { totalStock: done.quantity, reservedStock: done.quantity, soldStock: -done.quantity }
+          : { totalStock: done.quantity, availableStock: done.quantity, soldStock: -done.quantity };
+        const reversed = await Product.findOneAndUpdate(
+          { _id: done.productId, businessId },
+          { $inc: reverseOps },
+          { new: true }
+        );
+        if (reversed) {
+          if (reversed.soldStock < 0) {
+            reversed.soldStock = 0;
+            await Product.updateOne({ _id: reversed._id }, { $set: { soldStock: 0 } });
+          }
+          await syncProductAvailability(reversed, businessId);
+        }
+      }
+
+      await Order.updateOne(
+        { _id: order._id, businessId },
+        {
+          $set: {
+            orderStatus: 'Pending',
+            deliveryStatus: 'Awaiting Confirmation',
+            stockDeducted: false,
+            confirmedAt: null,
+          },
+        }
+      );
+
+      await ActivityLog.create({
+        businessId,
+        type: 'alert',
+        message: `Order ${order.orderNumber} could not be confirmed: stock for "${item.productName}" was not available to deduct. The order is back to Pending.`,
+        metadata: { orderId: order._id, productId: item.productId },
+      });
+
+      throw new AppError(
+        `Stock could not be deducted for "${item.productName}". The order was returned to Pending.`,
+        409
+      );
     }
+
+    appliedItems.push(item);
+    await syncProductAvailability(updatedProduct, businessId);
   }
 
   const instructions = buildPackingInstructions(order);
@@ -343,6 +390,52 @@ export async function handlePaymentFailure(businessId, orderId, reason = 'Paymen
   });
 
   return order;
+}
+
+/**
+ * Cancels pending orders whose reservation expired and returns the stock.
+ * Safe to run often: each order is released at most once.
+ */
+export async function releaseExpiredOrders({ now = new Date(), limit = 100 } = {}) {
+  const expired = await Order.find({
+    orderStatus: 'Pending',
+    stockReleased: false,
+    expiresAt: { $lte: now },
+  })
+    .select('_id businessId')
+    .limit(limit)
+    .lean();
+
+  const released = [];
+  for (const stale of expired) {
+    try {
+      await cancelOrderAndReleaseStock(
+        stale.businessId,
+        stale._id,
+        'Reservation expired (order was not confirmed in time)'
+      );
+      await Order.updateOne({ _id: stale._id }, { $set: { expiredAt: now } });
+      released.push(stale._id);
+    } catch (err) {
+      // Another worker may have released it between the query and the update.
+      if (!['Order is already cancelled.', 'Order not found.'].includes(err.message)) {
+        console.error('[Expiry] Failed to release expired order', String(stale._id), err.message);
+      }
+    }
+  }
+
+  return released;
+}
+
+export function startReservationExpirySweeper(intervalMs = 5 * 60 * 1000) {
+  const timer = setInterval(() => {
+    releaseExpiredOrders().catch((err) => {
+      console.error('[Expiry] Sweep failed:', err.message);
+    });
+  }, intervalMs);
+  // Do not keep the process alive just for this timer.
+  if (typeof timer.unref === 'function') timer.unref();
+  return timer;
 }
 
 /**
