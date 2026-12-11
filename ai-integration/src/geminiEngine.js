@@ -1,10 +1,23 @@
-import { GoogleGenAI, Type } from '@google/genai';
 import {
   buildInventoryTrace,
   buildOrderIdempotencyKey,
   buildSystemInstruction,
   formatCurrency,
 } from './prompts.js';
+
+// Loaded on first use so the service boots without the Gemini package installed.
+let genaiModulePromise = null;
+async function loadGenai() {
+  if (!genaiModulePromise) {
+    genaiModulePromise = import('@google/genai').catch((err) => {
+      genaiModulePromise = null;
+      throw new Error(
+        `@google/genai is not installed (${err.message}). Install it in ai-integration, or leave GEMINI_API_KEY empty to use the deterministic engine.`
+      );
+    });
+  }
+  return genaiModulePromise;
+}
 
 export async function runGeminiEngine({
   apiKey,
@@ -15,6 +28,7 @@ export async function runGeminiEngine({
   allProducts,
   tools,
 }) {
+  const { GoogleGenAI, Type } = await loadGenai();
   const ai = new GoogleGenAI({ apiKey });
   const currency = business?.currency || 'INR';
 
