@@ -46,11 +46,11 @@ router.get('/meta', async (req, res) => {
 });
 
 /**
- * Meta Incoming DM Ingestion Endpoint (Future Instagram/Facebook Integration Ready)
+ * Meta Incoming DM Ingestion Endpoint (Supports official Meta webhook payload & simulator payload).
+ * Always verifies x-hub-signature-256 against META_APP_SECRET.
  */
 router.post('/meta', async (req, res, next) => {
   try {
-    // No secret means no way to prove the call came from Meta. Reject it.
     if (!env.metaAppSecret) {
       console.error('[Webhook] META_APP_SECRET is not set. Rejecting Meta webhook call.');
       return res.status(503).json({ error: 'Meta webhook is not configured on this server.' });
@@ -58,6 +58,52 @@ router.post('/meta', async (req, res, next) => {
 
     if (!verifyMetaSignature(req)) {
       return res.status(403).json({ error: 'Invalid webhook signature.' });
+    }
+
+    if (Array.isArray(req.body?.entry) && req.body.entry.length > 0) {
+      const channel = req.body.object === 'instagram' ? 'instagram' : 'facebook';
+      const processed = [];
+
+      for (const entry of req.body.entry) {
+        const pageId = entry.id;
+        const events = entry.messaging || [];
+        const business = await Business.findOne({
+          $or: [
+            { 'socialIntegrations.instagramPageId': pageId },
+            { 'socialIntegrations.facebookPageId': pageId },
+          ],
+        });
+        if (!business) continue;
+
+        for (const ev of events) {
+          const messageText = ev.message?.text;
+          const senderId = ev.sender?.id;
+          if (!messageText || !senderId) continue;
+
+          let conversation = await Conversation.findOne({
+            businessId: business._id,
+            customerHandle: senderId,
+            channel,
+          });
+          if (!conversation) {
+            conversation = await Conversation.create({
+              businessId: business._id,
+              customerName: `Social User ${String(senderId).slice(-4)}`,
+              customerHandle: senderId,
+              channel,
+              status: 'Active',
+            });
+          }
+          const result = await processCustomerMessage({
+            businessId: business._id,
+            conversation,
+            customerText: messageText,
+          });
+          processed.push(result);
+        }
+      }
+
+      return res.status(200).json({ ok: true, processedCount: processed.length });
     }
 
     const { pageId, senderId, senderName, channel = 'instagram', messageText } = req.body;
@@ -105,28 +151,62 @@ router.post('/meta', async (req, res, next) => {
 
 /**
  * Razorpay-Ready Payment Verification Webhook.
- * Never marks an order Paid without a valid signature.
+ * Never marks an order Paid without a valid signature (via x-razorpay-signature or body signature).
  */
 router.post('/razorpay', async (req, res, next) => {
   try {
-    if (!env.razorpayKeySecret) {
-      return res.status(503).json({ error: 'Payment webhook is not configured on this server.' });
+    const razorpaySignature = req.headers['x-razorpay-signature'];
+    const paymentEntity = req.body?.payload?.payment?.entity;
+    const event = req.body?.event;
+    const orderNumber =
+      req.body?.orderNumber ||
+      paymentEntity?.notes?.orderNumber ||
+      paymentEntity?.receipt;
+    const paymentId = req.body?.paymentId || paymentEntity?.id;
+
+    if (razorpaySignature) {
+      if (!env.razorpayWebhookSecret) {
+        return res.status(503).json({ error: 'Payment webhook secret is not configured on this server.' });
+      }
+      const payloadBuffer = req.rawBody || Buffer.from(JSON.stringify(req.body));
+      const expectedSig = crypto
+        .createHmac('sha256', env.razorpayWebhookSecret)
+        .update(payloadBuffer)
+        .digest('hex');
+
+      if (!safeEqual(expectedSig, String(razorpaySignature))) {
+        return res.status(400).json({ error: 'Invalid Razorpay webhook signature.' });
+      }
+    } else {
+      if (!env.razorpayKeySecret) {
+        return res.status(503).json({ error: 'Payment webhook is not configured on this server.' });
+      }
+      const { signature, razorpayOrderId } = req.body;
+      if (!orderNumber) {
+        return res.status(200).json({
+          ok: true,
+          ignored: true,
+          message: 'No orderNumber present in webhook payload.',
+        });
+      }
+      if (!signature || !razorpayOrderId || !paymentId) {
+        return res.status(400).json({ error: 'Missing payment signature fields.' });
+      }
+      const expected = crypto
+        .createHmac('sha256', env.razorpayKeySecret)
+        .update(`${razorpayOrderId}|${paymentId}`)
+        .digest('hex');
+      if (!safeEqual(signature, expected)) {
+        return res.status(400).json({ error: 'Invalid payment signature.' });
+      }
     }
 
-    const { orderNumber, event, paymentId, signature, razorpayOrderId } = req.body;
     if (!orderNumber) {
-      return res.status(400).json({ error: 'orderNumber is required.' });
-    }
-    if (!signature || !razorpayOrderId || !paymentId) {
-      return res.status(400).json({ error: 'Missing payment signature fields.' });
-    }
-
-    const expected = crypto
-      .createHmac('sha256', env.razorpayKeySecret)
-      .update(`${razorpayOrderId}|${paymentId}`)
-      .digest('hex');
-    if (!safeEqual(signature, expected)) {
-      return res.status(400).json({ error: 'Invalid payment signature.' });
+      return res.status(200).json({
+        ok: true,
+        ignored: true,
+        message: 'No orderNumber present in webhook payload.',
+      });
     }
 
     const order = await Order.findOne({ orderNumber });
@@ -137,13 +217,17 @@ router.post('/razorpay', async (req, res, next) => {
         return res.json({ ok: true, order });
       }
       order.paymentStatus = 'Paid';
-      order.paymentReference = paymentId;
+      order.paymentReference = paymentId || `RZP-${Date.now()}`;
       await order.save();
       return res.json({ ok: true, order });
     }
 
     if (event === 'payment.failed') {
-      const updated = await handlePaymentFailure(order.businessId, order._id, 'Gateway payment failed');
+      const updated = await handlePaymentFailure(
+        order.businessId,
+        order._id,
+        'Gateway payment failed'
+      );
       return res.json({ ok: true, order: updated });
     }
 

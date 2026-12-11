@@ -22,6 +22,7 @@ export const env = {
   cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || '',
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
+  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
   metaWebhookVerifyToken: process.env.META_WEBHOOK_VERIFY_TOKEN || 'vendra_meta_verify_token',
   metaAppSecret: process.env.META_APP_SECRET || '',
 };

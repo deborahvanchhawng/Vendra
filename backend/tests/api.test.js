@@ -1,5 +1,6 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import request from 'supertest';
 import { connectDatabase, disconnectDatabase } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
@@ -511,5 +512,61 @@ describe('Vendra AutoCommerce Backend Integration Tests', () => {
     }
     const results = await Promise.all(attempts);
     assert.ok(results.some((r) => r.status === 429));
+  });
+
+  it('verifies Meta webhook token and Razorpay webhook signature', async () => {
+    const metaOk = await request(app).get('/api/webhooks/meta').query({
+      'hub.mode': 'subscribe',
+      'hub.verify_token': env.metaWebhookVerifyToken,
+      'hub.challenge': 'challenge_123',
+    });
+    assert.equal(metaOk.status, 200);
+    assert.equal(metaOk.text, 'challenge_123');
+
+    const metaBad = await request(app).get('/api/webhooks/meta').query({
+      'hub.mode': 'subscribe',
+      'hub.verify_token': 'wrong_token',
+      'hub.challenge': 'challenge_123',
+    });
+    assert.equal(metaBad.status, 403);
+
+    const ordersRes = await request(app)
+      .get('/api/orders')
+      .set('Authorization', `Bearer ${managerToken}`);
+    const targetOrder = ordersRes.body.orders.find((o) => o.orderStatus === 'Pending');
+    assert.ok(targetOrder);
+
+    const rawPayload = JSON.stringify({
+      event: 'payment.captured',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_test_999',
+            notes: { orderNumber: targetOrder.orderNumber },
+          },
+        },
+      },
+    });
+
+    const sig = crypto
+      .createHmac('sha256', env.razorpayWebhookSecret)
+      .update(rawPayload)
+      .digest('hex');
+
+    const rzpBad = await request(app)
+      .post('/api/webhooks/razorpay')
+      .set('Content-Type', 'application/json')
+      .set('x-razorpay-signature', '0'.repeat(64))
+      .send(rawPayload);
+    assert.equal(rzpBad.status, 400);
+
+    const rzpOk = await request(app)
+      .post('/api/webhooks/razorpay')
+      .set('Content-Type', 'application/json')
+      .set('x-razorpay-signature', sig)
+      .send(rawPayload);
+    assert.equal(rzpOk.status, 200);
+    assert.equal(rzpOk.body.order.paymentStatus, 'Paid');
+    assert.equal(rzpOk.body.order.paymentReference, 'pay_test_999');
   });
 });
