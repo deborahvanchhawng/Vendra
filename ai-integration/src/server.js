@@ -61,6 +61,22 @@ app.post('/respond', async (req, res) => {
         }
         return data.order;
       },
+      verifyPayment: async (paymentQuery) => {
+        const resp = await fetch(`${BACKEND_URL}/api/internal/orders/verify-payment`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            businessId: business._id,
+            conversationId: conversation?._id,
+            ...paymentQuery,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.error || 'Payment verification check failed.');
+        }
+        return data;
+      },
     };
 
     const result = await generateAgentResponse({

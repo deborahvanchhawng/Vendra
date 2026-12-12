@@ -75,18 +75,52 @@ export async function runGeminiEngine({
     },
   };
 
+  const checkPaymentStatusTool = {
+    name: 'check_payment_status',
+    description:
+      'Verify the real backend/Razorpay payment status for the customer order, retrieve its Razorpay paymentLinkUrl, or record a submitted UPI transaction/UTR reference as Payment Pending for manager check.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        orderNumber: { type: Type.STRING, description: 'Optional order number like VND-123456' },
+        utrReference: {
+          type: Type.STRING,
+          description: 'Optional UPI UTR / transaction reference ID shared by the customer',
+        },
+      },
+    },
+  };
+
+  const getProductImageTool = {
+    name: 'get_product_image',
+    description:
+      'Retrieve and attach the real product photo uploaded by the store owner when a customer asks to see a picture or photo of a product.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        searchTerm: { type: Type.STRING, description: 'Product name or keyword' },
+      },
+      required: ['searchTerm'],
+    },
+  };
+
   const systemInstruction = buildSystemInstruction({
     business,
     products: allProducts,
     conversation,
   });
 
+  const toolDeclarations = [checkInventoryTool, requestOrderCreationTool, getProductImageTool];
+  if (typeof tools.verifyPayment === 'function') {
+    toolDeclarations.push(checkPaymentStatusTool);
+  }
+
   const response = await ai.models.generateContent({
     model,
     contents: customerText,
     config: {
       systemInstruction,
-      tools: [{ functionDeclarations: [checkInventoryTool, requestOrderCreationTool] }],
+      tools: [{ functionDeclarations: toolDeclarations }],
       temperature: 0.3,
     },
   });
@@ -94,11 +128,54 @@ export async function runGeminiEngine({
   if (response.functionCalls && response.functionCalls.length > 0) {
     const fc = response.functionCalls[0];
 
+    if (fc.name === 'get_product_image') {
+      const term = fc.args?.searchTerm || customerText;
+      const { matchedProducts, allProducts: latestProducts } = await tools.searchInventory(term);
+      const target = matchedProducts[0] || latestProducts[0] || null;
+
+      if (!target) {
+        return {
+          replyText: `I couldn't find a matching product in our catalog for "${term}". Let me know which item you'd like to see!`,
+          inventoryTrace: buildInventoryTrace(latestProducts.slice(0, 3)),
+          actionTaken: 'no_product_image',
+        };
+      }
+
+      const trace = buildInventoryTrace([target]);
+      if (!target.imageUrl) {
+        return {
+          replyText: `Sorry, the store owner hasn't uploaded a photo for **${target.name}** yet. It is priced at ${formatCurrency(
+            target.price,
+            currency
+          )} (${target.availability}, ${target.availableStock} left).`,
+          inventoryTrace: trace,
+          actionTaken: 'no_product_image',
+        };
+      }
+
+      return {
+        replyText: `Here is the photo of **${target.name}** — ${formatCurrency(
+          target.price,
+          currency
+        )} (${target.availability}, ${target.availableStock} available). Let me know if you'd like to order it!`,
+        imageUrl: target.imageUrl,
+        inventoryTrace: trace,
+        actionTaken: 'sent_product_image',
+      };
+    }
+
     if (fc.name === 'check_inventory') {
       const term = fc.args?.searchTerm || customerText;
       const { matchedProducts, allProducts: latestProducts } = await tools.searchInventory(term);
       const list = matchedProducts.length > 0 ? matchedProducts : latestProducts.slice(0, 4);
       const trace = buildInventoryTrace(list);
+      const wantsImage = /\b(image|photo|pic|picture|look like|show me)\b/i.test(customerText);
+      const attachedImageUrl = wantsImage && list[0]?.imageUrl ? list[0].imageUrl : '';
+
+      const safeTraceForPrompt = trace.map(({ imageUrl: _img, ...rest }) => ({
+        ...rest,
+        hasPhoto: Boolean(_img),
+      }));
 
       const followUp = await ai.models.generateContent({
         model,
@@ -109,7 +186,7 @@ export async function runGeminiEngine({
             parts: [
               {
                 text: `Verified backend inventory result:\n${JSON.stringify(
-                  trace,
+                  safeTraceForPrompt,
                   null,
                   2
                 )}\nReply naturally and accurately using only this data.`,
@@ -122,8 +199,9 @@ export async function runGeminiEngine({
 
       return {
         replyText: followUp.text || 'Here is what we currently have available in stock.',
+        imageUrl: attachedImageUrl,
         inventoryTrace: trace,
-        actionTaken: 'checked_inventory',
+        actionTaken: attachedImageUrl ? 'sent_product_image' : 'checked_inventory',
       };
     }
 
@@ -155,8 +233,12 @@ export async function runGeminiEngine({
           idempotencyKey: buildOrderIdempotencyKey(conversation),
         });
 
+        const paymentLine = order.paymentLinkUrl
+          ? `\n• Pay Securely via Razorpay: ${order.paymentLinkUrl}`
+          : '';
+
         return {
-          replyText: `Thank you, ${order.customerName}! Your order **${order.orderNumber}** has been placed and your items are reserved.\n\n• Total Amount: ${formatCurrency(order.totalAmount, currency)} (incl. ${order.deliveryOption})\n• Payment Method: ${order.paymentMethod} (${order.paymentStatus})\n• Status: Pending manager confirmation.\n\nOur team will confirm your order shortly and send updates right here!`,
+          replyText: `Thank you, ${order.customerName}! Your order **${order.orderNumber}** has been placed and your items are reserved.\n\n• Total Amount: ${formatCurrency(order.totalAmount, currency)} (incl. ${order.deliveryOption})\n• Payment Method: ${order.paymentMethod} (${order.paymentStatus})${paymentLine}\n• Status: Pending manager confirmation.\n\nOnce you complete payment, let me know and I will verify it automatically!`,
           inventoryTrace: buildInventoryTrace(
             allProducts.filter((p) => String(p._id) === String(args.productId))
           ),
@@ -174,6 +256,46 @@ export async function runGeminiEngine({
           actionTaken: 'order_rejected_by_backend',
         };
       }
+    }
+
+    if (fc.name === 'check_payment_status' && typeof tools.verifyPayment === 'function') {
+      const args = fc.args || {};
+      const paymentResult = await tools.verifyPayment({
+        orderNumber: args.orderNumber || '',
+        utrReference: args.utrReference || '',
+      });
+
+      const followUp = await ai.models.generateContent({
+        model,
+        contents: [
+          { role: 'user', parts: [{ text: customerText }] },
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `Verified backend/Razorpay payment status result:\n${JSON.stringify(
+                  paymentResult,
+                  null,
+                  2
+                )}\nRemember: NEVER claim payment is confirmed unless paymentStatus === "Paid". If paymentStatus is not "Paid", tell the customer payment is not verified yet, share paymentLinkUrl if present, or ask for a valid 12-digit UPI UTR reference.`,
+              },
+            ],
+          },
+        ],
+        config: { systemInstruction, temperature: 0.2 },
+      });
+
+      return {
+        replyText:
+          followUp.text ||
+          (paymentResult.verified
+            ? `Payment for order ${paymentResult.order?.orderNumber} is verified (Paid)!`
+            : `Payment for order ${paymentResult.order?.orderNumber || ''} is currently ${
+                paymentResult.order?.paymentStatus || 'Awaiting Payment'
+              } and not verified yet.`),
+        inventoryTrace: buildInventoryTrace(allProducts.slice(0, 3)),
+        actionTaken: paymentResult.verified ? 'payment_verified' : 'payment_not_verified',
+      };
     }
   }
 

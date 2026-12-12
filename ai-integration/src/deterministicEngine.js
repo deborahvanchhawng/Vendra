@@ -66,6 +66,7 @@ export async function runDeterministicEngine({
   const asksDelivery = /\b(deliver|delivery|shipping|ship|pickup)\b/i.test(lower);
   const asksPrice = /\b(price|cost|how much|rate|rs|inr|\$)\b/i.test(lower);
   const asksStock = /\b(available|stock|have|size|colour|color|left|still)\b/i.test(lower);
+  const asksImage = /\b(image|photo|pic|picture|see it|look like|show me)\b/i.test(lower);
 
   const enabledDeliveries = (business?.deliveryOptions || []).filter((d) => d.enabled);
   const enabledPayments = [
@@ -93,6 +94,47 @@ export async function runDeterministicEngine({
     },
   });
 
+  if (
+    draft.stage === 'placed' &&
+    typeof tools.verifyPayment === 'function' &&
+    /\b(paid|payment|pay|upi|utr|ref|reference|link|done|verify|status)\b/i.test(lower)
+  ) {
+    const refMatch =
+      text.match(/\bpay_[A-Za-z0-9]+\b/i) ||
+      text.match(/\b(\d{10,18})\b/) ||
+      text.match(/(?:utr|ref|reference|txn)\s*[:#-]?\s*([A-Za-z0-9]{6,24})/i);
+    const utrReference = refMatch ? (refMatch[1] || refMatch[0]) : '';
+
+    const payCheck = await tools.verifyPayment({ utrReference });
+    if (payCheck?.found && payCheck.order) {
+      const ord = payCheck.order;
+      if (payCheck.verified) {
+        return wrap({
+          replyText: `Payment for order **${ord.orderNumber}** is **verified (Paid)**${
+            ord.paymentReference ? ` (Ref: ${ord.paymentReference})` : ''
+          }! Our manager will confirm and prepare your order shortly.`,
+          inventoryTrace: trace,
+          actionTaken: 'payment_verified',
+        });
+      }
+      if (payCheck.pendingManagerCheck) {
+        return wrap({
+          replyText: `Thanks! I've recorded your payment reference **${ord.paymentReference}** for order **${ord.orderNumber}** as **Payment Pending**.\n\nOur store manager will verify the transaction in our account before confirming your order.`,
+          inventoryTrace: trace,
+          actionTaken: 'payment_ref_recorded_pending',
+        });
+      }
+      const payGuide = ord.paymentLinkUrl
+        ? `\n• Pay securely via Razorpay: ${ord.paymentLinkUrl}`
+        : `\n• Pay via UPI to **${business?.paymentSettings?.upiId || 'store@okaxis'}** and reply with your 12-digit UTR / transaction ID.`;
+      return wrap({
+        replyText: `I checked our payment system for order **${ord.orderNumber}**, and your payment is currently **${ord.paymentStatus}** (not verified yet).${payGuide}\n\nOnce paid via the link (or once you share your UTR reference), let me know and I will check again!`,
+        inventoryTrace: trace,
+        actionTaken: 'payment_not_verified',
+      });
+    }
+  }
+
   if (!hasBuyIntent && (draft.stage || 'browsing') === 'browsing') {
     if (asksDelivery && !activeProduct) {
       const delivText = enabledDeliveries
@@ -106,6 +148,28 @@ export async function runDeterministicEngine({
     }
 
     if (activeProduct) {
+      if (asksImage) {
+        if (!activeProduct.imageUrl) {
+          return wrap({
+            replyText: `Sorry, the store owner hasn't uploaded a photo for **${activeProduct.name}** yet. It is priced at ${formatCurrency(
+              activeProduct.price,
+              currency
+            )} (${activeProduct.availability}, ${activeProduct.availableStock} left).`,
+            inventoryTrace: trace,
+            actionTaken: 'no_product_image',
+          });
+        }
+        return wrap({
+          replyText: `Here is the photo of **${activeProduct.name}** — ${formatCurrency(
+            activeProduct.price,
+            currency
+          )} (${activeProduct.availability}, ${activeProduct.availableStock} available). Let me know if you'd like to order it!`,
+          imageUrl: activeProduct.imageUrl,
+          inventoryTrace: trace,
+          actionTaken: 'sent_product_image',
+        });
+      }
+
       const stockInfo =
         activeProduct.availableStock > 0
           ? `Yes, **${activeProduct.name}** is **${activeProduct.availability}** with **${activeProduct.availableStock}** unit(s) available right now!`
@@ -320,11 +384,13 @@ export async function runDeterministicEngine({
     draft.stage = 'placed';
 
     const paymentNote =
-      order.paymentMethod === 'UPI'
-        ? `Please complete UPI payment to **${business?.paymentSettings?.upiId || 'store@okaxis'}** and share your reference.`
-        : order.paymentMethod === 'Online Payment'
-          ? 'Our payment link (Razorpay) will be sent once the manager confirms stock.'
-          : 'You can pay in cash when your order arrives.';
+      order.paymentLinkUrl
+        ? `Complete your payment securely via Razorpay: ${order.paymentLinkUrl}\n(Or if paying directly to UPI **${business?.paymentSettings?.upiId || 'store@okaxis'}**, share your 12-digit UTR reference ID so our manager can verify it.)`
+        : order.paymentMethod === 'UPI'
+          ? `Please complete UPI payment to **${business?.paymentSettings?.upiId || 'store@okaxis'}** and share your 12-digit UTR reference ID.`
+          : order.paymentMethod === 'Online Payment'
+            ? 'Our payment link (Razorpay) will be sent once generated by the store.'
+            : 'You can pay in cash when your order arrives.';
 
     return wrap({
       replyText: `Awesome, ${order.customerName}! Your order **${order.orderNumber}** is placed and we've reserved **${qty}x ${activeProduct.name}** for you.\n\n• Subtotal: ${formatCurrency(order.subtotal, currency)}\n• Delivery (${order.deliveryOption}): ${formatCurrency(order.deliveryFee, currency)}\n• **Total: ${formatCurrency(order.totalAmount, currency)}**\n• Payment: ${order.paymentMethod} (${order.paymentStatus})\n\n${paymentNote}\n\nNote: Your order is currently **Pending manager confirmation**. We'll update you right here once confirmed!`,
