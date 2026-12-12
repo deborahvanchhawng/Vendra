@@ -3,6 +3,11 @@ import { Order } from '../models/Order.js';
 import { ActivityLog } from '../models/ActivityLog.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { reserveStockForItems } from './inventoryService.js';
+import {
+  createRazorpayPaymentLink,
+  fetchRazorpayPaymentLinkStatus,
+  isRazorpayConfigured,
+} from './razorpayService.js';
 
 export async function generateOrderNumber() {
   const randomPart = Math.floor(1000 + Math.random() * 9000);
@@ -104,6 +109,15 @@ export async function createOrderRecord({
       metadata: { orderId: order._id, sourceChannel },
     });
 
+    if (paymentMethod === 'Online Payment' || paymentMethod === 'UPI') {
+      const linkInfo = await createRazorpayPaymentLink(order, business);
+      if (linkInfo?.paymentLinkUrl) {
+        order.paymentLinkId = linkInfo.paymentLinkId;
+        order.paymentLinkUrl = linkInfo.paymentLinkUrl;
+        await order.save();
+      }
+    }
+
     return order;
   } catch (err) {
     // If order creation itself fails after reservation, release the stock
@@ -129,3 +143,100 @@ export async function createOrderRecord({
     throw err;
   }
 }
+
+/**
+ * Verifies an order's real payment status against DB and Razorpay Payment Link API.
+ * Never marks an order Paid from unverified customer text; optionally records a submitted
+ * UPI UTR reference as 'Payment Pending' for manager verification.
+ */
+export async function verifyOrderPaymentFromBackend({
+  businessId,
+  orderId = null,
+  orderNumber = '',
+  conversationId = null,
+  utrReference = '',
+  createLinkIfMissing = false,
+}) {
+  let order = null;
+  if (orderId) {
+    order = await Order.findOne({ _id: orderId, businessId });
+  } else if (orderNumber) {
+    order = await Order.findOne({
+      businessId,
+      orderNumber: String(orderNumber).trim().toUpperCase(),
+    });
+  } else if (conversationId) {
+    order = await Order.findOne({ businessId, conversationId }).sort({ createdAt: -1 });
+  }
+
+  if (!order) {
+    return { found: false, verified: false, message: 'No matching order found.' };
+  }
+
+  if (order.paymentStatus === 'Paid') {
+    return { found: true, verified: true, order };
+  }
+
+  // Check live Razorpay Payment Link status if linked
+  if (order.paymentLinkId && isRazorpayConfigured()) {
+    const rzpStatus = await fetchRazorpayPaymentLinkStatus(order.paymentLinkId);
+    if (rzpStatus?.status === 'paid') {
+      order.paymentStatus = 'Paid';
+      order.paymentReference = rzpStatus.paymentId || order.paymentLinkId;
+      order.paidAt = order.paidAt || new Date();
+      order.paymentDetails = {
+        gateway: 'razorpay',
+        paymentId: rzpStatus.paymentId || order.paymentLinkId,
+        method: rzpStatus.method || order.paymentMethod,
+        amountPaid: rzpStatus.amountPaid || order.totalAmount,
+      };
+      await order.save();
+
+      await ActivityLog.create({
+        businessId,
+        type: 'payment',
+        message: `Payment verified via Razorpay for ${order.orderNumber} (${order.paymentReference}).`,
+        metadata: { orderId: order._id },
+      });
+
+      return { found: true, verified: true, order };
+    }
+  }
+
+  if (
+    createLinkIfMissing &&
+    !order.paymentLinkUrl &&
+    (order.paymentMethod === 'Online Payment' || order.paymentMethod === 'UPI') &&
+    isRazorpayConfigured()
+  ) {
+    const business = await Business.findById(businessId);
+    const linkInfo = await createRazorpayPaymentLink(order, business);
+    if (linkInfo?.paymentLinkUrl) {
+      order.paymentLinkId = linkInfo.paymentLinkId;
+      order.paymentLinkUrl = linkInfo.paymentLinkUrl;
+      await order.save();
+    }
+  }
+
+  // If customer provided a UPI transaction/UTR reference, record it as Payment Pending for manager check
+  const cleanedRef = String(utrReference || '').trim();
+  if (cleanedRef && cleanedRef.length >= 6) {
+    order.paymentReference = cleanedRef;
+    if (order.paymentStatus === 'Awaiting Payment') {
+      order.paymentStatus = 'Payment Pending';
+    }
+    await order.save();
+
+    await ActivityLog.create({
+      businessId,
+      type: 'payment',
+      message: `Customer submitted payment reference "${cleanedRef}" for ${order.orderNumber}. Marked Payment Pending for manager verification.`,
+      metadata: { orderId: order._id },
+    });
+
+    return { found: true, verified: false, pendingManagerCheck: true, order };
+  }
+
+  return { found: true, verified: false, pendingManagerCheck: false, order };
+}
+

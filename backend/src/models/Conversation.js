@@ -9,6 +9,7 @@ const inventoryTraceSchema = new mongoose.Schema(
     availability: String,
     colours: [String],
     sizes: [String],
+    imageUrl: String,
   },
   { _id: false }
 );
@@ -17,6 +18,7 @@ const messageSchema = new mongoose.Schema(
   {
     sender: { type: String, enum: ['customer', 'ai', 'manager'], required: true },
     text: { type: String, required: true },
+    imageUrl: { type: String, default: '' },
     timestamp: { type: Date, default: Date.now },
     inventoryTrace: { type: [inventoryTraceSchema], default: [] },
     actionTaken: { type: String, default: '' },

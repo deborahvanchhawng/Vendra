@@ -4,7 +4,8 @@ import { Order } from '../models/Order.js';
 import { PackingTask } from '../models/PackingTask.js';
 import { User } from '../models/User.js';
 import { ActivityLog } from '../models/ActivityLog.js';
-import { createOrderRecord } from '../services/orderService.js';
+import { createOrderRecord, verifyOrderPaymentFromBackend } from '../services/orderService.js';
+import { fetchRecentRazorpayPayments } from '../services/razorpayService.js';
 import {
   confirmOrderAndDeductStock,
   cancelOrderAndReleaseStock,
@@ -35,6 +36,57 @@ router.get('/', async (req, res, next) => {
     }));
 
     res.json({ orders: enriched });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/transactions', requireRole('manager'), async (req, res, next) => {
+  try {
+    const orders = await Order.find({ businessId: req.user.businessId })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const transactions = orders.map((o) => ({
+      orderId: o._id,
+      orderNumber: o.orderNumber,
+      customerName: o.customerName,
+      customerPhone: o.customerPhone,
+      customerHandle: o.customerHandle,
+      sourceChannel: o.sourceChannel,
+      totalAmount: o.totalAmount,
+      paymentMethod: o.paymentMethod,
+      paymentStatus: o.paymentStatus,
+      paymentReference: o.paymentReference || '',
+      paymentLinkUrl: o.paymentLinkUrl || '',
+      paymentDetails: o.paymentDetails || null,
+      orderStatus: o.orderStatus,
+      paidAt: o.paidAt,
+      createdAt: o.createdAt,
+    }));
+
+    const paidTotal = orders
+      .filter((o) => o.paymentStatus === 'Paid')
+      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+    const pendingTotal = orders
+      .filter((o) => ['Awaiting Payment', 'Payment Pending'].includes(o.paymentStatus))
+      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+    const codTotal = orders
+      .filter((o) => o.paymentStatus === 'Cash on Delivery' && o.orderStatus !== 'Cancelled')
+      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+
+    const razorpayFeed = await fetchRecentRazorpayPayments(15);
+
+    res.json({
+      summary: {
+        paidTotal,
+        pendingTotal,
+        codTotal,
+        totalTransactions: transactions.length,
+      },
+      transactions,
+      razorpayFeed,
+    });
   } catch (err) {
     next(err);
   }
@@ -134,9 +186,14 @@ router.patch('/:id/payment', requireRole('manager'), async (req, res, next) => {
     const order = await Order.findOne({ _id: req.params.id, businessId: req.user.businessId });
     if (!order) return res.status(404).json({ error: 'Order not found.' });
 
-    if (paymentStatus === 'Paid' && !paymentReference && order.paymentMethod !== 'Cash on Delivery') {
-      // Allow verified manual UPI/Online reference or auto-tag verified ref
-      order.paymentReference = order.paymentReference || `VERIFIED-${Date.now().toString().slice(-6)}`;
+    if (paymentStatus === 'Paid') {
+      order.paidAt = order.paidAt || new Date();
+      if (!paymentReference && order.paymentMethod !== 'Cash on Delivery') {
+        // Allow verified manual UPI/Online reference or auto-tag verified ref
+        order.paymentReference = order.paymentReference || `VERIFIED-${Date.now().toString().slice(-6)}`;
+      } else if (paymentReference) {
+        order.paymentReference = paymentReference;
+      }
     } else if (paymentReference) {
       order.paymentReference = paymentReference;
     }
@@ -152,6 +209,20 @@ router.patch('/:id/payment', requireRole('manager'), async (req, res, next) => {
     });
 
     res.json({ order });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/verify-payment', requireRole('manager'), async (req, res, next) => {
+  try {
+    const result = await verifyOrderPaymentFromBackend({
+      businessId: req.user.businessId,
+      orderId: req.params.id,
+      createLinkIfMissing: Boolean(req.body?.createLinkIfMissing),
+    });
+    if (!result.found) return res.status(404).json({ error: 'Order not found.' });
+    res.json(result);
   } catch (err) {
     next(err);
   }

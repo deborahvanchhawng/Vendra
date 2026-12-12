@@ -6,6 +6,7 @@ import { Conversation } from '../models/Conversation.js';
 import { Order } from '../models/Order.js';
 import { processCustomerMessage } from '../services/aiAgentService.js';
 import { handlePaymentFailure } from '../services/inventoryService.js';
+import { sendMetaDirectMessage } from '../services/metaGraphService.js';
 
 const router = express.Router();
 
@@ -65,7 +66,7 @@ router.post('/meta', async (req, res, next) => {
       const processed = [];
 
       for (const entry of req.body.entry) {
-        const pageId = entry.id;
+        const pageId = String(entry.id || '');
         const events = entry.messaging || [];
         const business = await Business.findOne({
           $or: [
@@ -73,12 +74,16 @@ router.post('/meta', async (req, res, next) => {
             { 'socialIntegrations.facebookPageId': pageId },
           ],
         });
-        if (!business) continue;
+        if (!business) {
+          console.warn(`[Webhook] No business matched Meta Page/Account ID: ${pageId}`);
+          continue;
+        }
 
         for (const ev of events) {
+          if (ev.message?.is_echo) continue;
           const messageText = ev.message?.text;
-          const senderId = ev.sender?.id;
-          if (!messageText || !senderId) continue;
+          const senderId = ev.sender?.id ? String(ev.sender.id) : '';
+          if (!messageText || !senderId || senderId === pageId) continue;
 
           let conversation = await Conversation.findOne({
             businessId: business._id,
@@ -88,17 +93,28 @@ router.post('/meta', async (req, res, next) => {
           if (!conversation) {
             conversation = await Conversation.create({
               businessId: business._id,
-              customerName: `Social User ${String(senderId).slice(-4)}`,
+              customerName: `${channel === 'instagram' ? 'IG' : 'FB'} User ${senderId.slice(-4)}`,
               customerHandle: senderId,
               channel,
               status: 'Active',
             });
           }
+
           const result = await processCustomerMessage({
             businessId: business._id,
             conversation,
             customerText: messageText,
           });
+
+          if (result.aiReplied && env.metaPageAccessToken) {
+            const aiMsg = result.conversation.messages.at(-1);
+            await sendMetaDirectMessage({
+              recipientId: senderId,
+              text: aiMsg?.text,
+              imageUrl: aiMsg?.imageUrl || '',
+            });
+          }
+
           processed.push(result);
         }
       }
@@ -113,8 +129,8 @@ router.post('/meta', async (req, res, next) => {
 
     const business = await Business.findOne({
       $or: [
-        { 'socialIntegrations.instagramPageId': pageId },
-        { 'socialIntegrations.facebookPageId': pageId },
+        { 'socialIntegrations.instagramPageId': String(pageId) },
+        { 'socialIntegrations.facebookPageId': String(pageId) },
       ],
     });
     if (!business) {
@@ -143,6 +159,15 @@ router.post('/meta', async (req, res, next) => {
       customerText: messageText,
     });
 
+    if (result.aiReplied && senderId && env.metaPageAccessToken) {
+      const aiMsg = result.conversation.messages.at(-1);
+      await sendMetaDirectMessage({
+        recipientId: senderId,
+        text: aiMsg?.text,
+        imageUrl: aiMsg?.imageUrl || '',
+      });
+    }
+
     res.json({ ok: true, result });
   } catch (err) {
     next(err);
@@ -157,16 +182,21 @@ router.post('/razorpay', async (req, res, next) => {
   try {
     const razorpaySignature = req.headers['x-razorpay-signature'];
     const paymentEntity = req.body?.payload?.payment?.entity;
+    const paymentLinkEntity = req.body?.payload?.payment_link?.entity;
     const event = req.body?.event;
     const orderNumber =
       req.body?.orderNumber ||
       paymentEntity?.notes?.orderNumber ||
+      paymentLinkEntity?.reference_id ||
+      paymentLinkEntity?.notes?.orderNumber ||
       paymentEntity?.receipt;
     const paymentId = req.body?.paymentId || paymentEntity?.id;
 
     if (razorpaySignature) {
       if (!env.razorpayWebhookSecret) {
-        return res.status(503).json({ error: 'Payment webhook secret is not configured on this server.' });
+        return res
+          .status(503)
+          .json({ error: 'Payment webhook secret is not configured on this server.' });
       }
       const payloadBuffer = req.rawBody || Buffer.from(JSON.stringify(req.body));
       const expectedSig = crypto
@@ -212,13 +242,28 @@ router.post('/razorpay', async (req, res, next) => {
     const order = await Order.findOne({ orderNumber });
     if (!order) return res.status(404).json({ error: 'Order not found.' });
 
-    if (event === 'payment.captured') {
+    if (event === 'payment.captured' || event === 'payment_link.paid') {
       if (order.paymentStatus === 'Paid' && order.paymentReference === paymentId) {
         return res.json({ ok: true, order });
       }
       order.paymentStatus = 'Paid';
       order.paymentReference = paymentId || `RZP-${Date.now()}`;
+      order.paidAt = order.paidAt || new Date();
+      order.paymentDetails = {
+        gateway: 'razorpay_webhook',
+        paymentId: order.paymentReference,
+        event,
+        method: paymentEntity?.method || order.paymentMethod,
+      };
       await order.save();
+
+      if (order.conversationId && env.metaPageAccessToken && order.customerHandle) {
+        await sendMetaDirectMessage({
+          recipientId: order.customerHandle,
+          text: `Payment verified for order ${order.orderNumber} (Ref: ${order.paymentReference}). Our store manager will confirm and pack your order shortly!`,
+        });
+      }
+
       return res.json({ ok: true, order });
     }
 

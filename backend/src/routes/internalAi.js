@@ -6,7 +6,7 @@ function escapeRegex(text) {
   return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 import { Conversation } from '../models/Conversation.js';
-import { createOrderRecord } from '../services/orderService.js';
+import { createOrderRecord, verifyOrderPaymentFromBackend } from '../services/orderService.js';
 
 const router = express.Router();
 
@@ -82,6 +82,34 @@ router.post('/orders', async (req, res, next) => {
       conversationId: conversation._id,
     });
     res.status(201).json({ order });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/orders/verify-payment', async (req, res, next) => {
+  try {
+    const { conversationId, businessId: claimedBusinessId, orderNumber, utrReference } = req.body;
+    let businessId = claimedBusinessId;
+
+    if (conversationId) {
+      const conversation = await Conversation.findById(conversationId).select('businessId').lean();
+      if (!conversation) return res.status(404).json({ error: 'Conversation not found.' });
+      businessId = conversation.businessId;
+    }
+
+    if (!businessId) {
+      return res.status(400).json({ error: 'conversationId or businessId is required.' });
+    }
+
+    const result = await verifyOrderPaymentFromBackend({
+      businessId,
+      orderNumber,
+      conversationId,
+      utrReference,
+      createLinkIfMissing: true,
+    });
+    res.json(result);
   } catch (err) {
     next(err);
   }

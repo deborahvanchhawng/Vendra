@@ -49,6 +49,10 @@ const orderSchema = new mongoose.Schema(
       default: 'Awaiting Payment',
     },
     paymentReference: { type: String, default: '' },
+    paymentLinkId: { type: String, default: '' },
+    paymentLinkUrl: { type: String, default: '' },
+    paymentDetails: { type: mongoose.Schema.Types.Mixed, default: null },
+    paidAt: { type: Date, default: null },
     orderStatus: {
       type: String,
       enum: ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'],

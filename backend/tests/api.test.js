@@ -15,9 +15,11 @@ let employeeToken;
 let productId;
 
 before(async () => {
-  // Keep tests offline: no live Gemini call and no remote AI bridge.
+  // Keep tests offline: no live Gemini call, no remote AI bridge, no live Razorpay API.
   env.geminiApiKey = '';
   env.aiServiceUrl = '';
+  env.razorpayKeyId = '';
+  env.razorpayKeySecret = '';
   await connectDatabase('');
   app = createApp();
 });
@@ -568,5 +570,183 @@ describe('Vendra AutoCommerce Backend Integration Tests', () => {
     assert.equal(rzpOk.status, 200);
     assert.equal(rzpOk.body.order.paymentStatus, 'Paid');
     assert.equal(rzpOk.body.order.paymentReference, 'pay_test_999');
+  });
+
+  it('ingests signed Meta Messenger webhook DMs and ignores echo events', async () => {
+    await request(app)
+      .put('/api/settings/business')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({
+        socialIntegrations: {
+          facebookConnected: true,
+          facebookPageName: 'Experimentvendra',
+          facebookPageId: '1530130646842531',
+        },
+      });
+
+    const prevAppSecret = env.metaAppSecret;
+    const prevPageToken = env.metaPageAccessToken;
+    env.metaAppSecret = 'test_meta_app_secret';
+    env.metaPageAccessToken = '';
+
+    try {
+      const metaRaw = JSON.stringify({
+        object: 'page',
+        entry: [
+          {
+            id: '1530130646842531',
+            messaging: [
+              {
+                sender: { id: 'psid_998877' },
+                message: { text: 'What is the price of Black Cargo Shirt?' },
+              },
+              {
+                sender: { id: '1530130646842531' },
+                message: { is_echo: true, text: 'Echo should be ignored' },
+              },
+            ],
+          },
+        ],
+      });
+
+      const metaSig =
+        'sha256=' +
+        crypto.createHmac('sha256', env.metaAppSecret).update(metaRaw).digest('hex');
+
+      const webhookRes = await request(app)
+        .post('/api/webhooks/meta')
+        .set('Content-Type', 'application/json')
+        .set('x-hub-signature-256', metaSig)
+        .send(metaRaw);
+
+      assert.equal(webhookRes.status, 200);
+      assert.equal(webhookRes.body.processedCount, 1);
+
+      const convs = await request(app)
+        .get('/api/conversations')
+        .set('Authorization', `Bearer ${managerToken}`);
+      const fbThread = convs.body.conversations.find((c) => c.customerHandle === 'psid_998877');
+      assert.ok(fbThread);
+      assert.equal(fbThread.channel, 'facebook');
+      assert.ok(fbThread.messages.at(-1).text.includes('1199'));
+    } finally {
+      env.metaAppSecret = prevAppSecret;
+      env.metaPageAccessToken = prevPageToken;
+    }
+  });
+
+  it('rejects unverified payment claims and records UTR as Payment Pending for manager check', async () => {
+    const convRes = await request(app)
+      .post('/api/conversations')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({
+        customerName: 'Tanya',
+        customerHandle: '@tanya',
+        channel: 'facebook',
+        initialMessage: 'I want to buy 1 Black Cargo Shirt size M',
+      });
+    const convId = convRes.body.conversation._id;
+
+    await request(app)
+      .post(`/api/conversations/${convId}/customer-message`)
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ text: 'Tanya Roy, 9876500011' });
+    await request(app)
+      .post(`/api/conversations/${convId}/customer-message`)
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ text: '14 Hill Road, Mumbai 400050' });
+    await request(app)
+      .post(`/api/conversations/${convId}/customer-message`)
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ text: 'Standard' });
+    const placed = await request(app)
+      .post(`/api/conversations/${convId}/customer-message`)
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ text: 'UPI' });
+
+    const orderNum = placed.body.createdOrder.orderNumber;
+
+    // Customer says "payment done" without paying -> must NOT become Paid
+    const claimRes = await request(app)
+      .post(`/api/conversations/${convId}/customer-message`)
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ text: 'payment done' });
+    assert.equal(claimRes.body.conversation.messages.at(-1).actionTaken, 'payment_not_verified');
+
+    // Customer provides UTR -> becomes Payment Pending (still NOT Paid!)
+    const utrRes = await request(app)
+      .post(`/api/conversations/${convId}/customer-message`)
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ text: 'UTR 412345678901' });
+    assert.equal(
+      utrRes.body.conversation.messages.at(-1).actionTaken,
+      'payment_ref_recorded_pending'
+    );
+
+    const ordersRes = await request(app)
+      .get('/api/orders')
+      .set('Authorization', `Bearer ${managerToken}`);
+    const saved = ordersRes.body.orders.find((o) => o.orderNumber === orderNum);
+    assert.equal(saved.paymentStatus, 'Payment Pending');
+    assert.equal(saved.paymentReference, '412345678901');
+
+    const txRes = await request(app)
+      .get('/api/orders/transactions')
+      .set('Authorization', `Bearer ${managerToken}`);
+    assert.equal(txRes.status, 200);
+    assert.ok(txRes.body.summary.totalTransactions >= 1);
+    const txItem = txRes.body.transactions.find((t) => t.orderNumber === orderNum);
+    assert.ok(txItem);
+    assert.equal(txItem.paymentReference, '412345678901');
+  });
+
+  it('shares product image in AI chat only when owner uploaded a photo', async () => {
+    const withPhotoRes = await request(app)
+      .post('/api/products')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({
+        name: 'Emerald Silk Scarf',
+        category: 'Accessories',
+        price: 799,
+        totalStock: 4,
+        imageUrl: 'https://res.cloudinary.com/demo/scarf.jpg',
+      });
+    assert.equal(withPhotoRes.status, 201);
+
+    const noPhotoRes = await request(app)
+      .post('/api/products')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({
+        name: 'Plain Cotton Cap',
+        category: 'Accessories',
+        price: 399,
+        totalStock: 6,
+        imageUrl: '',
+      });
+    assert.equal(noPhotoRes.status, 201);
+
+    const conv1 = await request(app)
+      .post('/api/conversations')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({
+        customerName: 'Mira',
+        channel: 'facebook',
+        initialMessage: 'Can I see a photo of Emerald Silk Scarf?',
+      });
+    const last1 = conv1.body.conversation.messages.at(-1);
+    assert.equal(last1.actionTaken, 'sent_product_image');
+    assert.equal(last1.imageUrl, 'https://res.cloudinary.com/demo/scarf.jpg');
+
+    const conv2 = await request(app)
+      .post('/api/conversations')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({
+        customerName: 'Mira',
+        channel: 'facebook',
+        initialMessage: 'Send photo of Plain Cotton Cap',
+      });
+    const last2 = conv2.body.conversation.messages.at(-1);
+    assert.equal(last2.actionTaken, 'no_product_image');
+    assert.equal(last2.imageUrl, '');
   });
 });

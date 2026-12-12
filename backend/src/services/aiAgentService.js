@@ -1,7 +1,7 @@
 import { env } from '../config/env.js';
 import { Business } from '../models/Business.js';
 import { ActivityLog } from '../models/ActivityLog.js';
-import { createOrderRecord } from './orderService.js';
+import { createOrderRecord, verifyOrderPaymentFromBackend } from './orderService.js';
 import { searchLiveInventory } from '../routes/internalAi.js';
 import { generateAgentResponse } from '../../../ai-integration/src/agent.js';
 
@@ -56,6 +56,13 @@ export async function processCustomerMessage({ businessId, conversation, custome
       tools: {
         searchInventory: (queryText) => searchLiveInventory(businessId, queryText),
         createOrder: (orderPayload) => createOrderRecord({ businessId, ...orderPayload }),
+        verifyPayment: (paymentQuery) =>
+          verifyOrderPaymentFromBackend({
+            businessId,
+            conversationId: conversation._id,
+            createLinkIfMissing: true,
+            ...paymentQuery,
+          }),
       },
     });
   }
@@ -78,6 +85,7 @@ export async function processCustomerMessage({ businessId, conversation, custome
   conversation.messages.push({
     sender: 'ai',
     text: result.replyText,
+    imageUrl: result.imageUrl || '',
     timestamp: new Date(),
     inventoryTrace: result.inventoryTrace || [],
     actionTaken: result.actionTaken || '',

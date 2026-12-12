@@ -1,7 +1,9 @@
 import express from 'express';
 import { authenticate, requireRole } from '../middleware/auth.js';
+import { env } from '../config/env.js';
 import { Conversation } from '../models/Conversation.js';
 import { processCustomerMessage } from '../services/aiAgentService.js';
+import { sendMetaDirectMessage } from '../services/metaGraphService.js';
 
 const router = express.Router();
 router.use(authenticate, requireRole('manager'));
@@ -108,6 +110,17 @@ router.post('/:id/manager-message', async (req, res, next) => {
     });
     conversation.lastMessageAt = new Date();
     await conversation.save();
+
+    if (
+      env.metaPageAccessToken &&
+      ['instagram', 'facebook'].includes(conversation.channel) &&
+      /^\d+$/.test(String(conversation.customerHandle || ''))
+    ) {
+      await sendMetaDirectMessage({
+        recipientId: conversation.customerHandle,
+        text: String(text).trim(),
+      });
+    }
 
     res.json({ conversation });
   } catch (err) {
