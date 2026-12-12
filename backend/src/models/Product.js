@@ -38,7 +38,7 @@ const productSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-productSchema.pre('validate', function (next) {
+productSchema.pre('validate', function () {
   this.totalStock = Math.max(0, Number(this.totalStock) || 0);
   this.reservedStock = Math.max(0, Number(this.reservedStock) || 0);
   this.soldStock = Math.max(0, Number(this.soldStock) || 0);
@@ -47,7 +47,24 @@ productSchema.pre('validate', function (next) {
   }
   this.availableStock = Math.max(0, this.totalStock - this.reservedStock);
   this.availability = computeAvailability(this.availableStock, this.lowStockThreshold);
-  next();
+  // Mongoose runs this hook as a promise, so there is no next() to call.
+});
+
+// `$inc` updates bypass document validation, so availableStock can silently
+// drift from totalStock - reservedStock and a caller that forgets to resync
+// leaves the oversell guard reading a stale number. Correct the arithmetic
+// after every atomic update. `availability` is deliberately left to
+// syncProductAvailability, which needs the pre-update value to log transitions.
+productSchema.post('findOneAndUpdate', async function (result) {
+  const options = this.getOptions() || {};
+  const returnsUpdatedDoc = options.new === true || options.returnDocument === 'after';
+  if (!result || !returnsUpdatedDoc) return;
+
+  const expected = Math.max(0, (result.totalStock || 0) - (result.reservedStock || 0));
+  if (result.availableStock === expected) return;
+
+  result.availableStock = expected;
+  await this.model.updateOne({ _id: result._id }, { $set: { availableStock: expected } });
 });
 
 productSchema.index({ businessId: 1, name: 'text', category: 'text', description: 'text' });

@@ -73,6 +73,9 @@ const orderSchema = new mongoose.Schema(
     stockReserved: { type: Boolean, default: false },
     stockDeducted: { type: Boolean, default: false },
     stockReleased: { type: Boolean, default: false },
+    // Indexes of items already deducted by a confirmation attempt. A confirm
+    // that crashed mid-way resumes from here instead of deducting twice.
+    deductedItemIndexes: { type: [Number], default: [] },
     cancellationReason: { type: String, default: '' },
     notes: { type: String, default: '' },
     expiresAt: { type: Date, default: () => new Date(Date.now() + 24 * 60 * 60 * 1000) },

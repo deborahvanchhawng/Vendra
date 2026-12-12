@@ -20,23 +20,40 @@ import internalAiRoutes from './routes/internalAi.js';
 export function createApp() {
   const app = express();
 
+  // Behind Railway/Render/Vercel every request arrives from the load balancer.
+  // Without trusting its header req.ip is the proxy, so the rate limiter would
+  // put every user in the same bucket.
+  const rawTrustProxy = String(env.trustProxy).trim();
+  if (rawTrustProxy !== '') {
+    app.set('trust proxy', /^\d+$/.test(rawTrustProxy) ? Number(rawTrustProxy) : rawTrustProxy);
+  } else if (env.nodeEnv === 'production') {
+    app.set('trust proxy', 1);
+  }
+
+
   const allowedOrigins = String(env.corsOrigin || '')
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
   app.use(cors(allowedOrigins.length ? { origin: allowedOrigins } : {}));
 
-  // Keep the raw body so webhooks can verify their signature.
+  // Keep the raw body for webhooks so they can verify their signature. Parsing
+  // it only on those routes avoids buffering a large body on every request.
+  const keepRawBody = (req, _res, buf) => {
+    req.rawBody = buf;
+  };
+  app.use('/api/webhooks', express.json({ limit: '5mb', verify: keepRawBody }));
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(
-    express.json({
-      limit: '5mb',
-      verify: (req, _res, buf) => {
-        req.rawBody = buf;
+    '/uploads',
+    express.static(UPLOADS_DIR, {
+      setHeaders: (res) => {
+        // Never let a browser sniff an upload into an executable document type.
+        res.setHeader('X-Content-Type-Options', 'nosniff');
       },
     })
   );
-  app.use(express.urlencoded({ extended: true }));
-  app.use('/uploads', express.static(UPLOADS_DIR));
 
   app.get('/api/health', (_req, res) => {
     const dbUp = mongoose.connection.readyState === 1;

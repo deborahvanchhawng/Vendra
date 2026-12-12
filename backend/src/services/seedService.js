@@ -7,6 +7,7 @@ import { PackingTask } from '../models/PackingTask.js';
 import { Conversation } from '../models/Conversation.js';
 import { ShoppingRecord } from '../models/ShoppingRecord.js';
 import { ActivityLog } from '../models/ActivityLog.js';
+import { env } from '../config/env.js';
 
 function svgCard(title, subtitle, c1, c2) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
@@ -546,9 +547,28 @@ export async function seedSampleCatalogForBusiness(businessId, createdByUserId =
   ]);
 }
 
+/**
+ * The demo business ships with known credentials (owner@vendra.shop /
+ * password123). Creating it on a production database would publish a working
+ * manager login to anyone who reads the README, so it only runs outside
+ * production unless SEED_DEMO=true is set on purpose.
+ */
+export function shouldSeedDemoData() {
+  const flag = String(process.env.SEED_DEMO || env.seedDemoData || '')
+    .trim()
+    .toLowerCase();
+  if (flag === 'true') return true;
+  if (flag === 'false') return false;
+  return env.nodeEnv !== 'production';
+}
+
 export async function seedDemoBusinessIfEmpty() {
+  if (!shouldSeedDemoData()) {
+    return null;
+  }
+
   const existingUsers = await User.countDocuments();
-  if (existingUsers > 0) return;
+  if (existingUsers > 0) return null;
 
   const business = await Business.create({
     name: 'Velvet & Vine Boutique',

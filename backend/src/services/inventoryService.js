@@ -8,10 +8,17 @@ import { AppError } from '../middleware/errorHandler.js';
 
 async function syncProductAvailability(productDoc, businessId) {
   if (!productDoc) return null;
+
   const availableStock = Math.max(0, productDoc.totalStock - productDoc.reservedStock);
   const availability = computeAvailability(availableStock, productDoc.lowStockThreshold);
 
-  if (productDoc.availableStock !== availableStock || productDoc.availability !== availability) {
+  // `$inc` updates never touch availability, so the document returned by
+  // findOneAndUpdate still carries the value stored before this mutation. That
+  // makes it the previous state, which is what we need to log a real transition
+  // instead of alerting on every single mutation.
+  const previousAvailability = productDoc.availability;
+
+  if (productDoc.availableStock !== availableStock || previousAvailability !== availability) {
     productDoc.availableStock = availableStock;
     productDoc.availability = availability;
     await Product.updateOne(
@@ -20,24 +27,27 @@ async function syncProductAvailability(productDoc, businessId) {
     );
   }
 
-  if (availability === 'Out of Stock') {
-    await ActivityLog.create({
-      businessId,
-      type: 'alert',
-      message: `${productDoc.name} is now Out of Stock.`,
-      metadata: { productId: productDoc._id, availableStock },
-    });
-  } else if (availability === 'Low Stock') {
-    await ActivityLog.create({
-      businessId,
-      type: 'alert',
-      message: `Low Stock alert: ${productDoc.name} has only ${availableStock} left.`,
-      metadata: { productId: productDoc._id, availableStock },
-    });
+  if (previousAvailability && previousAvailability !== availability) {
+    if (availability === 'Out of Stock') {
+      await ActivityLog.create({
+        businessId,
+        type: 'alert',
+        message: `${productDoc.name} is now Out of Stock.`,
+        metadata: { productId: productDoc._id, availableStock },
+      });
+    } else if (availability === 'Low Stock') {
+      await ActivityLog.create({
+        businessId,
+        type: 'alert',
+        message: `Low Stock alert: ${productDoc.name} has only ${availableStock} left.`,
+        metadata: { productId: productDoc._id, availableStock },
+      });
+    }
   }
 
   return productDoc;
 }
+
 
 /**
  * Atomically checks and reserves stock for all order items.
@@ -74,7 +84,7 @@ export async function reserveStockForItems(businessId, rawItems) {
         {
           $inc: { reservedStock: totalQty, availableStock: -totalQty },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
 
       if (!updated) {
@@ -98,7 +108,7 @@ export async function reserveStockForItems(businessId, rawItems) {
       const rolledBack = await Product.findOneAndUpdate(
         { _id: entry.productId, businessId, reservedStock: { $gte: entry.quantity } },
         { $inc: { reservedStock: -entry.quantity, availableStock: entry.quantity } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (rolledBack) {
         await syncProductAvailability(rolledBack, businessId);
@@ -137,40 +147,60 @@ export function buildPackingInstructions(order) {
 /**
  * Confirms a pending order, atomically deducting reserved stock into soldStock once,
  * and creates an employee packing task.
+ *
+ * The order is flipped to Confirmed only AFTER its stock is deducted, so a
+ * failure (or a crash) can never leave an order reading Confirmed with stock
+ * still on the shelf. Per-item progress is persisted, so a retry resumes from
+ * where it stopped instead of deducting the same item twice.
  */
 export async function confirmOrderAndDeductStock(businessId, orderId, managerName = 'Manager') {
-  const order = await Order.findOneAndUpdate(
-    {
-      _id: orderId,
-      businessId,
-      orderStatus: 'Pending',
-      stockDeducted: false,
-    },
-    {
-      $set: {
-        orderStatus: 'Confirmed',
-        deliveryStatus: 'Preparing Order',
-        stockDeducted: true,
-        confirmedAt: new Date(),
-      },
-    },
-    { new: true }
-  );
+  const order = await Order.findOne({ _id: orderId, businessId });
 
-  if (!order) {
-    const existing = await Order.findOne({ _id: orderId, businessId });
-    if (!existing) throw new AppError('Order not found.', 404);
-    if (existing.orderStatus === 'Cancelled') {
-      throw new AppError('Cancelled orders cannot be confirmed.', 400);
-    }
-    if (existing.stockDeducted) {
-      throw new AppError('Order is already confirmed and stock was already deducted.', 409);
-    }
-    throw new AppError(`Cannot confirm order in status "${existing.orderStatus}".`, 400);
+  if (!order) throw new AppError('Order not found.', 404);
+  if (order.orderStatus === 'Cancelled') {
+    throw new AppError('Cancelled orders cannot be confirmed.', 400);
+  }
+  if (order.stockDeducted) {
+    throw new AppError('Order is already confirmed and stock was already deducted.', 409);
+  }
+  if (order.orderStatus !== 'Pending') {
+    throw new AppError(`Cannot confirm order in status "${order.orderStatus}".`, 400);
   }
 
+  // Items an earlier attempt already deducted before it failed or crashed.
+  const alreadyDeducted = new Set((order.deductedItemIndexes || []).map(Number));
   const appliedItems = [];
-  for (const item of order.items) {
+
+  const undoApplied = async () => {
+    for (const done of appliedItems) {
+      const reverseOps = order.stockReserved
+        ? { totalStock: done.quantity, reservedStock: done.quantity, soldStock: -done.quantity }
+        : { totalStock: done.quantity, availableStock: done.quantity, soldStock: -done.quantity };
+
+      const reversed = await Product.findOneAndUpdate(
+        { _id: done.productId, businessId },
+        { $inc: reverseOps },
+        { returnDocument: 'after' }
+      );
+
+      if (reversed) {
+        if (reversed.soldStock < 0) {
+          reversed.soldStock = 0;
+          await Product.updateOne({ _id: reversed._id }, { $set: { soldStock: 0 } });
+        }
+        await syncProductAvailability(reversed, businessId);
+      }
+    }
+
+    // Clear the resume markers: nothing is deducted any more.
+    await Order.updateOne({ _id: order._id, businessId }, { $set: { deductedItemIndexes: [] } });
+  };
+
+  for (let index = 0; index < order.items.length; index += 1) {
+    if (alreadyDeducted.has(index)) continue;
+
+    const item = order.items[index];
+
     const updateQuery = order.stockReserved
       ? {
           _id: item.productId,
@@ -189,40 +219,10 @@ export async function confirmOrderAndDeductStock(businessId, orderId, managerNam
       ? { totalStock: -item.quantity, reservedStock: -item.quantity, soldStock: item.quantity }
       : { totalStock: -item.quantity, availableStock: -item.quantity, soldStock: item.quantity };
 
-    const updatedProduct = await Product.findOneAndUpdate(updateQuery, { $inc: incOps }, { new: true });
+    const updatedProduct = await Product.findOneAndUpdate(updateQuery, { $inc: incOps }, { returnDocument: 'after' });
 
     if (!updatedProduct) {
-      // Never keep an order confirmed when its stock was not deducted.
-      // Undo the items already applied in this order, then put the order back to Pending.
-      for (const done of appliedItems) {
-        const reverseOps = order.stockReserved
-          ? { totalStock: done.quantity, reservedStock: done.quantity, soldStock: -done.quantity }
-          : { totalStock: done.quantity, availableStock: done.quantity, soldStock: -done.quantity };
-        const reversed = await Product.findOneAndUpdate(
-          { _id: done.productId, businessId },
-          { $inc: reverseOps },
-          { new: true }
-        );
-        if (reversed) {
-          if (reversed.soldStock < 0) {
-            reversed.soldStock = 0;
-            await Product.updateOne({ _id: reversed._id }, { $set: { soldStock: 0 } });
-          }
-          await syncProductAvailability(reversed, businessId);
-        }
-      }
-
-      await Order.updateOne(
-        { _id: order._id, businessId },
-        {
-          $set: {
-            orderStatus: 'Pending',
-            deliveryStatus: 'Awaiting Confirmation',
-            stockDeducted: false,
-            confirmedAt: null,
-          },
-        }
-      );
+      await undoApplied();
 
       await ActivityLog.create({
         businessId,
@@ -237,22 +237,59 @@ export async function confirmOrderAndDeductStock(businessId, orderId, managerNam
       );
     }
 
-    appliedItems.push(item);
+    // Persist progress before moving on so a crash here is resumable.
+    await Order.updateOne(
+      { _id: order._id, businessId },
+      { $addToSet: { deductedItemIndexes: index } }
+    );
+
+    appliedItems.push({ productId: item.productId, quantity: item.quantity });
     await syncProductAvailability(updatedProduct, businessId);
   }
 
-  const instructions = buildPackingInstructions(order);
+  // Commit last. Only one caller can flip a Pending order, so a concurrent
+  // confirm loses here and undoes its own deduction instead of double-counting.
+  const confirmed = await Order.findOneAndUpdate(
+    {
+      _id: order._id,
+      businessId,
+      orderStatus: 'Pending',
+      stockDeducted: false,
+    },
+    {
+      $set: {
+        orderStatus: 'Confirmed',
+        deliveryStatus: 'Preparing Order',
+        stockDeducted: true,
+        confirmedAt: new Date(),
+      },
+    },
+    { returnDocument: 'after' }
+  );
+
+  if (!confirmed) {
+    await undoApplied();
+
+    const existing = await Order.findOne({ _id: order._id, businessId });
+    if (existing?.stockDeducted) {
+      const existingTask = await PackingTask.findOne({ orderId: order._id, businessId });
+      return { order: existing, packingTask: existingTask };
+    }
+    throw new AppError('Unable to confirm this order.', 409);
+  }
+
+  const instructions = buildPackingInstructions(confirmed);
   const packingTask = await PackingTask.findOneAndUpdate(
-    { orderId: order._id },
+    { orderId: confirmed._id },
     {
       $setOnInsert: {
         businessId,
-        orderId: order._id,
-        orderNumber: order.orderNumber,
-        customerName: order.customerName,
-        deliveryOption: order.deliveryOption,
+        orderId: confirmed._id,
+        orderNumber: confirmed.orderNumber,
+        customerName: confirmed.customerName,
+        deliveryOption: confirmed.deliveryOption,
         instructions,
-        items: order.items.map((it) => ({
+        items: confirmed.items.map((it) => ({
           productId: it.productId,
           productName: it.productName,
           colour: it.colour,
@@ -263,18 +300,19 @@ export async function confirmOrderAndDeductStock(businessId, orderId, managerNam
         status: 'Unassigned',
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
   await ActivityLog.create({
     businessId,
     type: 'order',
-    message: `Order ${order.orderNumber} confirmed by ${managerName}. Packing task generated.`,
-    metadata: { orderId: order._id, packingTaskId: packingTask._id },
+    message: `Order ${confirmed.orderNumber} confirmed by ${managerName}. Packing task generated.`,
+    metadata: { orderId: confirmed._id, packingTaskId: packingTask._id },
   });
 
-  return { order, packingTask };
+  return { order: confirmed, packingTask };
 }
+
 
 /**
  * Cancels an order and releases reserved stock (or restores deducted stock if already confirmed).
@@ -300,7 +338,7 @@ export async function cancelOrderAndReleaseStock(
         cancelledAt: new Date(),
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!order) {
@@ -315,8 +353,15 @@ export async function cancelOrderAndReleaseStock(
     throw new AppError('Unable to cancel order.', 400);
   }
 
-  for (const item of order.items) {
-    if (order.stockDeducted) {
+  // An order can be cancelled while a confirmation attempt had already deducted
+  // some of its items, so restore item by item instead of trusting stockDeducted.
+  const deductedIndexes = new Set((order.deductedItemIndexes || []).map(Number));
+
+  for (let index = 0; index < order.items.length; index += 1) {
+    const item = order.items[index];
+    const wasDeducted = order.stockDeducted || deductedIndexes.has(index);
+
+    if (wasDeducted) {
       const updated = await Product.findOneAndUpdate(
         { _id: item.productId, businessId },
         {
@@ -326,7 +371,7 @@ export async function cancelOrderAndReleaseStock(
             soldStock: -item.quantity,
           },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (updated) {
         if (updated.soldStock < 0) {
@@ -344,7 +389,7 @@ export async function cancelOrderAndReleaseStock(
             availableStock: item.quantity,
           },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (updated) {
         await syncProductAvailability(updated, businessId);
@@ -364,6 +409,7 @@ export async function cancelOrderAndReleaseStock(
   return order;
 }
 
+
 /**
  * Applies business failed-payment rule when a payment fails.
  */
@@ -374,7 +420,7 @@ export async function handlePaymentFailure(businessId, orderId, reason = 'Paymen
   const order = await Order.findOneAndUpdate(
     { _id: orderId, businessId, orderStatus: { $ne: 'Cancelled' } },
     { $set: { paymentStatus: 'Failed' } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!order) throw new AppError('Order not found.', 404);
 
@@ -445,7 +491,7 @@ export async function syncShoppingRecordToInventory(businessId, recordId) {
   const record = await ShoppingRecord.findOneAndUpdate(
     { _id: recordId, businessId, inventorySynced: false },
     { $set: { inventorySynced: true, syncedAt: new Date() } },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!record) {
@@ -464,7 +510,7 @@ export async function syncShoppingRecordToInventory(businessId, recordId) {
           $inc: { totalStock: item.quantity, availableStock: item.quantity },
           $set: { costPrice: item.unitPurchasePrice },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
     }
 
@@ -478,7 +524,7 @@ export async function syncShoppingRecordToInventory(businessId, recordId) {
           $inc: { totalStock: item.quantity, availableStock: item.quantity },
           $set: { costPrice: item.unitPurchasePrice },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
     }
 

@@ -44,7 +44,7 @@ router.put('/business', requireRole('manager'), async (req, res, next) => {
     const business = await Business.findByIdAndUpdate(
       req.user.businessId,
       { $set: updates },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     res.json({ business });
   } catch (err) {

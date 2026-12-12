@@ -1,7 +1,7 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
-import { seedDemoBusinessIfEmpty } from './services/seedService.js';
+import { seedDemoBusinessIfEmpty, shouldSeedDemoData } from './services/seedService.js';
 import {
   releaseExpiredOrders,
   startReservationExpirySweeper,
@@ -11,7 +11,14 @@ async function start() {
   const dbInfo = await connectDatabase();
   console.log(`[Database] Connected (${dbInfo.mode})`);
 
-  await seedDemoBusinessIfEmpty();
+  if (shouldSeedDemoData()) {
+    await seedDemoBusinessIfEmpty();
+    console.log('[Seed] Verified sample business & demo credentials');
+  } else {
+    console.log(
+      '[Seed] Demo seeding disabled (production). No demo credentials were created. Set SEED_DEMO=true to override.'
+    );
+  }
   console.log('[Seed] Verified sample business & demo credentials');
 
   const releasedCount = (await releaseExpiredOrders()).length;

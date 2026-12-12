@@ -21,7 +21,7 @@ async function loadGenai() {
 
 export async function runGeminiEngine({
   apiKey,
-  model = 'gemini-2.5-flash',
+  model = 'gemini-3.5-flash-lite',
   business,
   conversation,
   customerText,

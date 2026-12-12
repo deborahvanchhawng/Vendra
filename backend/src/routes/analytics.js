@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { Product } from '../models/Product.js';
 import { Order } from '../models/Order.js';
@@ -10,15 +11,33 @@ router.use(authenticate, requireRole('manager'));
 router.get('/', async (req, res, next) => {
   try {
     const businessId = req.user.businessId;
-    const [products, orders, shoppingRecords] = await Promise.all([
+    const businessObjectId = new mongoose.Types.ObjectId(String(businessId));
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+
+    // The charts look at most 6 months back, so that is all we load. All-time
+    // totals come from aggregation rather than summing every document in Node.
+    const sixMonthsAgo = new Date(now - 182 * dayMs);
+
+    const [products, orders, shoppingRecords, revenueRows, expenditureRows] = await Promise.all([
       Product.find({ businessId, isActive: true }).lean(),
-      Order.find({ businessId }).lean(),
-      ShoppingRecord.find({ businessId }).lean(),
+      Order.find({ businessId, createdAt: { $gte: sixMonthsAgo } })
+        .select('totalAmount orderStatus createdAt')
+        .lean(),
+      ShoppingRecord.find({ businessId, purchaseDate: { $gte: sixMonthsAgo } })
+        .select('totalExpenditure purchaseDate')
+        .lean(),
+      Order.aggregate([
+        { $match: { businessId: businessObjectId, orderStatus: { $ne: 'Cancelled' } } },
+        { $group: { _id: null, total: { $sum: '$totalAmount' }, count: { $sum: 1 } } },
+      ]),
+      ShoppingRecord.aggregate([
+        { $match: { businessId: businessObjectId } },
+        { $group: { _id: null, total: { $sum: '$totalExpenditure' } } },
+      ]),
     ]);
 
     const activeOrders = orders.filter((o) => o.orderStatus !== 'Cancelled');
-    const now = Date.now();
-    const dayMs = 24 * 60 * 60 * 1000;
 
     // Daily sales (last 14 days)
     const dailyMap = new Map();
@@ -108,9 +127,10 @@ router.get('/', async (req, res, next) => {
       sold: p.soldStock,
     }));
 
-    const totalRevenue = activeOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-    const totalExpenditure = shoppingRecords.reduce((sum, s) => sum + (s.totalExpenditure || 0), 0);
-    const averageOrderValue = activeOrders.length ? Math.round(totalRevenue / activeOrders.length) : 0;
+    const totalRevenue = revenueRows[0]?.total || 0;
+    const paidOrderCount = revenueRows[0]?.count || 0;
+    const totalExpenditure = expenditureRows[0]?.total || 0;
+    const averageOrderValue = paidOrderCount ? Math.round(totalRevenue / paidOrderCount) : 0;
 
     res.json({
       summary: {
@@ -131,5 +151,6 @@ router.get('/', async (req, res, next) => {
     next(err);
   }
 });
+
 
 export default router;

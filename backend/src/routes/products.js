@@ -4,6 +4,7 @@ import { uploadMiddleware } from '../middleware/upload.js';
 import { Product } from '../models/Product.js';
 import { ActivityLog } from '../models/ActivityLog.js';
 import { uploadProductImage } from '../services/cloudinaryService.js';
+import { readPagination } from '../utils/pagination.js';
 
 const router = express.Router();
 router.use(authenticate);
@@ -40,12 +41,19 @@ router.get('/', async (req, res, next) => {
       filter.$or = [{ name: regex }, { description: regex }, { category: regex }, { sku: regex }];
     }
 
-    const products = await Product.find(filter).sort({ createdAt: -1 });
-    res.json({ products });
+    const { limit, page, skip } = readPagination(req.query);
+
+    const [products, total] = await Promise.all([
+      Product.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+      Product.countDocuments(filter),
+    ]);
+
+    res.json({ products, total, page, limit });
   } catch (err) {
     next(err);
   }
 });
+
 
 router.post('/upload', requireRole('manager'), uploadMiddleware.single('image'), async (req, res, next) => {
   try {

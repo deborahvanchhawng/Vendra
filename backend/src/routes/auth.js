@@ -34,6 +34,7 @@ function sameHash(a, b) {
 }
 
 router.post('/register', authLimiter, async (req, res, next) => {
+  let business = null;
   try {
     const {
       name,
@@ -59,7 +60,7 @@ router.post('/register', authLimiter, async (req, res, next) => {
       return res.status(409).json({ error: 'An account with this email already exists.' });
     }
 
-    const business = await Business.create({
+    business = await Business.create({
       name: String(businessName).trim(),
       category: businessCategory,
       email: String(email).toLowerCase().trim(),
@@ -87,9 +88,20 @@ router.post('/register', authLimiter, async (req, res, next) => {
       business,
     });
   } catch (err) {
+    // A registration that fails after the business row was written must not
+    // leave an owner-less business behind.
+    if (business) {
+      try {
+        const owners = await User.countDocuments({ businessId: business._id });
+        if (owners === 0) await Business.deleteOne({ _id: business._id });
+      } catch {
+        // Best effort: never mask the original error.
+      }
+    }
     next(err);
   }
 });
+
 
 router.post('/login', authLimiter, async (req, res, next) => {
   try {

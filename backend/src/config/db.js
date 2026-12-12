@@ -6,6 +6,14 @@ let memoryServer = null;
 export async function connectDatabase(customUri) {
   const uri = customUri ?? env.mongoUri;
 
+  // An in-memory database loses every write on restart. Never fall back to it
+  // in production: fail loudly instead of serving traffic from a scratch DB.
+  if (!uri && env.nodeEnv === 'production') {
+    throw new Error(
+      'MONGODB_URI is required in production. Refusing to start on an in-memory database that would lose all data on restart.'
+    );
+  }
+
   if (uri) {
     try {
       await mongoose.connect(uri, { serverSelectionTimeoutMS: 15000 });

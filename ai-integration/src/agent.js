@@ -12,7 +12,7 @@ export async function generateAgentResponse({
   tools,
   // No env default here: callers pass the key on purpose. Tests stay offline.
   geminiApiKey = '',
-  geminiModel = 'gemini-2.5-flash',
+  geminiModel = 'gemini-3.5-flash-lite',
 }) {
   if (!tools || typeof tools.searchInventory !== 'function' || typeof tools.createOrder !== 'function') {
     throw new Error('AI Agent requires backend tools: searchInventory and createOrder.');

@@ -55,13 +55,16 @@ export async function processCustomerMessage({ businessId, conversation, custome
       geminiModel: env.geminiModel,
       tools: {
         searchInventory: (queryText) => searchLiveInventory(businessId, queryText),
-        createOrder: (orderPayload) => createOrderRecord({ businessId, ...orderPayload }),
+        createOrder: (orderPayload) => createOrderRecord({ ...orderPayload, businessId }),
         verifyPayment: (paymentQuery) =>
           verifyOrderPaymentFromBackend({
             businessId,
             conversationId: conversation._id,
             createLinkIfMissing: true,
-            ...paymentQuery,
+            // Only these two fields come from the model. businessId, conversationId
+            // and createLinkIfMissing above are trusted and cannot be overridden.
+            orderNumber: paymentQuery?.orderNumber ?? '',
+            utrReference: paymentQuery?.utrReference ?? '',
           }),
       },
     });

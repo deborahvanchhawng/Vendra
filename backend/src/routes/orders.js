@@ -1,5 +1,7 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import { authenticate, requireRole } from '../middleware/auth.js';
+import { readPagination } from '../utils/pagination.js';
 import { Order } from '../models/Order.js';
 import { PackingTask } from '../models/PackingTask.js';
 import { User } from '../models/User.js';
@@ -22,7 +24,13 @@ router.get('/', async (req, res, next) => {
     if (orderStatus && orderStatus !== 'All') filter.orderStatus = orderStatus;
     if (paymentStatus && paymentStatus !== 'All') filter.paymentStatus = paymentStatus;
 
-    const orders = await Order.find(filter).sort({ createdAt: -1 }).lean();
+    const { limit, page, skip } = readPagination(req.query);
+
+    const [orders, total] = await Promise.all([
+      Order.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      Order.countDocuments(filter),
+    ]);
+
     const orderIds = orders.map((o) => o._id);
     const tasks = await PackingTask.find({
       businessId: req.user.businessId,
@@ -35,17 +43,58 @@ router.get('/', async (req, res, next) => {
       packingTask: taskByOrder.get(String(o._id)) || null,
     }));
 
-    res.json({ orders: enriched });
+    res.json({ orders: enriched, total, page, limit });
   } catch (err) {
     next(err);
   }
 });
 
+
 router.get('/transactions', requireRole('manager'), async (req, res, next) => {
   try {
-    const orders = await Order.find({ businessId: req.user.businessId })
-      .sort({ createdAt: -1 })
-      .lean();
+    const businessId = req.user.businessId;
+    const { limit, page, skip } = readPagination(req.query);
+
+    // Totals come from the database so they stay correct while the list itself
+    // is paginated. Loading every order just to sum it does not scale.
+    const [orders, total, summaryRows] = await Promise.all([
+      Order.find({ businessId }).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      Order.countDocuments({ businessId }),
+      Order.aggregate([
+        { $match: { businessId: new mongoose.Types.ObjectId(String(businessId)) } },
+        {
+          $group: {
+            _id: null,
+            paidTotal: {
+              $sum: { $cond: [{ $eq: ['$paymentStatus', 'Paid'] }, '$totalAmount', 0] },
+            },
+            pendingTotal: {
+              $sum: {
+                $cond: [
+                  { $in: ['$paymentStatus', ['Awaiting Payment', 'Payment Pending']] },
+                  '$totalAmount',
+                  0,
+                ],
+              },
+            },
+            codTotal: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $eq: ['$paymentStatus', 'Cash on Delivery'] },
+                      { $ne: ['$orderStatus', 'Cancelled'] },
+                    ],
+                  },
+                  '$totalAmount',
+                  0,
+                ],
+              },
+            },
+          },
+        },
+      ]),
+    ]);
 
     const transactions = orders.map((o) => ({
       orderId: o._id,
@@ -65,32 +114,27 @@ router.get('/transactions', requireRole('manager'), async (req, res, next) => {
       createdAt: o.createdAt,
     }));
 
-    const paidTotal = orders
-      .filter((o) => o.paymentStatus === 'Paid')
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-    const pendingTotal = orders
-      .filter((o) => ['Awaiting Payment', 'Payment Pending'].includes(o.paymentStatus))
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-    const codTotal = orders
-      .filter((o) => o.paymentStatus === 'Cash on Delivery' && o.orderStatus !== 'Cancelled')
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-
+    const summary = summaryRows[0] || { paidTotal: 0, pendingTotal: 0, codTotal: 0 };
     const razorpayFeed = await fetchRecentRazorpayPayments(15);
 
     res.json({
       summary: {
-        paidTotal,
-        pendingTotal,
-        codTotal,
-        totalTransactions: transactions.length,
+        paidTotal: summary.paidTotal,
+        pendingTotal: summary.pendingTotal,
+        codTotal: summary.codTotal,
+        totalTransactions: total,
       },
       transactions,
+      total,
+      page,
+      limit,
       razorpayFeed,
     });
   } catch (err) {
     next(err);
   }
 });
+
 
 router.post('/', requireRole('manager'), async (req, res, next) => {
   try {
@@ -247,7 +291,7 @@ router.post('/:id/assign-task', requireRole('manager'), async (req, res, next) =
           status: 'Assigned',
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!task) {

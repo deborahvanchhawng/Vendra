@@ -40,7 +40,7 @@ router.get('/meta', async (req, res) => {
   const token = req.query['hub.verify_token'];
   const challenge = req.query['hub.challenge'];
 
-  if (mode === 'subscribe' && token === env.metaWebhookVerifyToken) {
+  if (mode === 'subscribe' && safeEqual(token || '', env.metaWebhookVerifyToken)) {
     return res.status(200).send(challenge);
   }
   return res.sendStatus(403);

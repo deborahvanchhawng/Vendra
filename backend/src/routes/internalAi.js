@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import { env } from '../config/env.js';
 import { Product } from '../models/Product.js';
 
@@ -8,11 +9,19 @@ function escapeRegex(text) {
 import { Conversation } from '../models/Conversation.js';
 import { createOrderRecord, verifyOrderPaymentFromBackend } from '../services/orderService.js';
 
+// Constant-time comparison so the shared bridge secret cannot be guessed by timing.
+function safeEqual(a, b) {
+  const bufA = Buffer.from(String(a), 'utf8');
+  const bufB = Buffer.from(String(b), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 const router = express.Router();
 
 function requireInternalSecret(req, res, next) {
   const token = req.headers['x-internal-secret'];
-  if (!token || token !== env.aiInternalSecret) {
+  if (!token || !safeEqual(token, env.aiInternalSecret)) {
     return res.status(403).json({ error: 'Forbidden internal bridge request.' });
   }
   next();

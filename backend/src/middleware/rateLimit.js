@@ -9,7 +9,13 @@ export function rateLimit({ windowMs = 15 * 60 * 1000, max = 30, keyPrefix = '' 
     const now = Date.now();
 
     // Keep the map small on a long-running server.
-    if (buckets.size > 10000) buckets.clear();
+    // Keep the map small on a long-running server. Evict expired buckets only:
+    // clearing the whole map would hand every attacker a free reset.
+    if (buckets.size > 10000) {
+      for (const [bucketKey, entry] of buckets) {
+        if (entry.resetAt <= now) buckets.delete(bucketKey);
+      }
+    }
 
     const key = `${keyPrefix}:${req.ip}`;
     let bucket = buckets.get(key);

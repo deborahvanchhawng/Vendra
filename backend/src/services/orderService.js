@@ -126,7 +126,7 @@ export async function createOrderRecord({
       const restored = await Product.findOneAndUpdate(
         { _id: item.productId, businessId, reservedStock: { $gte: item.quantity } },
         { $inc: { reservedStock: -item.quantity, availableStock: item.quantity } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (restored) {
         const availability = computeAvailability(restored.availableStock, restored.lowStockThreshold);

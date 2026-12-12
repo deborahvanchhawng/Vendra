@@ -29,6 +29,17 @@ router.patch('/:id', async (req, res, next) => {
     });
     if (!task) return res.status(404).json({ error: 'Packing task not found.' });
 
+    // An employee may only work on their own task or one nobody has claimed yet.
+    if (
+      req.user.role === 'employee' &&
+      task.assignedTo &&
+      String(task.assignedTo) !== String(req.user.id)
+    ) {
+      return res.status(403).json({
+        error: 'This packing task is assigned to another team member.',
+      });
+    }
+
     const { toggleItemIndex, packingCompleted, readyAtDispatch, claimTask } = req.body;
 
     if (claimTask && !task.assignedTo) {

@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import { authenticate } from '../middleware/auth.js';
 import { Product } from '../models/Product.js';
 import { Order } from '../models/Order.js';
@@ -12,16 +13,69 @@ router.use(authenticate);
 router.get('/overview', async (req, res, next) => {
   try {
     const businessId = req.user.businessId;
+    const businessObjectId = new mongoose.Types.ObjectId(String(businessId));
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
-    const [products, orders, activities, packingTasks, conversations] = await Promise.all([
+    // Aggregations replace loading every order and task into memory. The two
+    // bounded find() calls only ever return the rows the dashboard displays.
+    const [
+      products,
+      orderTotals,
+      statusRows,
+      recentOrders,
+      activities,
+      openConversations,
+      pendingPackingTasks,
+      salesRows,
+    ] = await Promise.all([
       Product.find({ businessId, isActive: true }).lean(),
-      Order.find({ businessId }).sort({ createdAt: -1 }).lean(),
+      Order.aggregate([
+        { $match: { businessId: businessObjectId } },
+        {
+          $group: {
+            _id: null,
+            totalOrders: { $sum: 1 },
+            pendingOrders: { $sum: { $cond: [{ $eq: ['$orderStatus', 'Pending'] }, 1, 0] } },
+            completedOrders: { $sum: { $cond: [{ $eq: ['$orderStatus', 'Delivered'] }, 1, 0] } },
+            totalSales: {
+              $sum: { $cond: [{ $ne: ['$orderStatus', 'Cancelled'] }, '$totalAmount', 0] },
+            },
+          },
+        },
+      ]),
+      Order.aggregate([
+        { $match: { businessId: businessObjectId } },
+        { $group: { _id: '$orderStatus', count: { $sum: 1 } } },
+      ]),
+      Order.find({ businessId }).sort({ createdAt: -1 }).limit(5).lean(),
       ActivityLog.find({ businessId }).sort({ createdAt: -1 }).limit(12).lean(),
-      PackingTask.find({ businessId }).sort({ createdAt: -1 }).lean(),
-      Conversation.find({ businessId }).sort({ lastMessageAt: -1 }).limit(5).lean(),
+      Conversation.countDocuments({ businessId, status: { $ne: 'Resolved' } }),
+      PackingTask.countDocuments({ businessId, status: { $ne: 'Ready for Dispatch' } }),
+      Order.aggregate([
+        {
+          $match: {
+            businessId: businessObjectId,
+            createdAt: { $gte: sevenDaysAgo },
+            orderStatus: { $ne: 'Cancelled' },
+          },
+        },
+        {
+          $group: {
+            _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+            sales: { $sum: '$totalAmount' },
+            orders: { $sum: 1 },
+          },
+        },
+      ]),
     ]);
 
-    const totalProducts = products.length;
+    const totals = orderTotals[0] || {
+      totalOrders: 0,
+      pendingOrders: 0,
+      completedOrders: 0,
+      totalSales: 0,
+    };
+
     const totalAvailableStock = products.reduce((sum, p) => sum + (p.availableStock || 0), 0);
     const totalReservedStock = products.reduce((sum, p) => sum + (p.reservedStock || 0), 0);
 
@@ -29,54 +83,44 @@ router.get('/overview', async (req, res, next) => {
       (p) => p.availability === 'Low Stock' || p.availability === 'Out of Stock'
     );
 
-    const totalOrders = orders.length;
-    const pendingOrders = orders.filter((o) => o.orderStatus === 'Pending').length;
-    const completedOrders = orders.filter((o) => o.orderStatus === 'Delivered').length;
-    const totalSales = orders
-      .filter((o) => o.orderStatus !== 'Cancelled')
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+    const salesByDay = new Map(salesRows.map((row) => [row._id, row]));
 
-    // Build 7-day sales chart data from real orders
     const dayMap = new Map();
     for (let i = 6; i >= 0; i--) {
       const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
       const key = d.toISOString().slice(0, 10);
       const label = d.toLocaleDateString('en-US', { weekday: 'short' });
-      dayMap.set(key, { date: key, label, sales: 0, orders: 0 });
-    }
-
-    for (const o of orders) {
-      if (o.orderStatus === 'Cancelled') continue;
-      const key = new Date(o.createdAt).toISOString().slice(0, 10);
-      if (dayMap.has(key)) {
-        const entry = dayMap.get(key);
-        entry.sales += o.totalAmount || 0;
-        entry.orders += 1;
-      }
+      const match = salesByDay.get(key);
+      dayMap.set(key, {
+        date: key,
+        label,
+        sales: match?.sales || 0,
+        orders: match?.orders || 0,
+      });
     }
 
     const statusCounts = ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'].map(
       (status) => ({
         status,
-        count: orders.filter((o) => o.orderStatus === status).length,
+        count: statusRows.find((row) => row._id === status)?.count || 0,
       })
     );
 
     res.json({
       metrics: {
-        totalProducts,
+        totalProducts: products.length,
         totalAvailableStock,
         totalReservedStock,
-        totalOrders,
-        pendingOrders,
-        completedOrders,
-        totalSales,
-        openConversations: conversations.filter((c) => c.status !== 'Resolved').length,
-        pendingPackingTasks: packingTasks.filter((t) => t.status !== 'Ready for Dispatch').length,
+        totalOrders: totals.totalOrders,
+        pendingOrders: totals.pendingOrders,
+        completedOrders: totals.completedOrders,
+        totalSales: totals.totalSales,
+        openConversations,
+        pendingPackingTasks,
       },
       lowStockProducts,
       recentActivities: activities,
-      recentOrders: orders.slice(0, 5),
+      recentOrders,
       salesChart: Array.from(dayMap.values()),
       statusBreakdown: statusCounts,
     });
@@ -84,5 +128,6 @@ router.get('/overview', async (req, res, next) => {
     next(err);
   }
 });
+
 
 export default router;
