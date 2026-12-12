@@ -5,9 +5,15 @@
 @layer base {
   body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: #f5f2eb;
+    color: #171614;
   }
-  h1, h2, h3, h4 {
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  h1, h2, h3 {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    letter-spacing: -0.01em;
+  }
+  h4 {
+    font-family: 'Inter', system-ui, sans-serif;
   }
 }
 
@@ -16,6 +22,6 @@
   height: 6px;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #c9c0b0;
   border-radius: 9999px;
 }

@@ -113,16 +113,16 @@ export default function ShoppingTrackerPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-slate-900">
+          <h1 className="font-display text-3xl font-semibold text-[#171614]">
             Smart Daily Shopping & Restocking Tracker
           </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-sm text-[#6E675D] mt-0.5">
             Log market restocking purchases, track total expenditure, and auto-update inventory.
           </p>
         </div>
         <button
           onClick={() => setModalOpen(true)}
-          className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm"
+          className="inline-flex items-center gap-2 bg-[#171614] hover:bg-[#2E2B27] text-[#F5F2EB] text-xs font-semibold uppercase tracking-[0.12em] px-4 py-2.5 rounded-sm"
         >
           <Plus className="w-4 h-4" /> Log Shopping Trip
         </button>
@@ -130,23 +130,23 @@ export default function ShoppingTrackerPage() {
 
       {/* Summary Banner */}
       <div className="grid sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6E675D]">
             Total Shopping Expenditure
           </p>
-          <p className="text-2xl font-bold text-slate-900 mt-1">{formatMoney(totalSpent)}</p>
+          <p className="font-display text-3xl font-bold text-[#171614] mt-1">{formatMoney(totalSpent)}</p>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6E675D]">
             Logged Restock Trips
           </p>
-          <p className="text-2xl font-bold text-slate-900 mt-1">{records.length}</p>
+          <p className="font-display text-3xl font-bold text-[#171614] mt-1">{records.length}</p>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6E675D]">
             Synced to Inventory
           </p>
-          <p className="text-2xl font-bold text-emerald-600 mt-1">
+          <p className="font-display text-3xl font-bold text-[#4D7C5F] mt-1">
             {records.filter((r) => r.inventorySynced).length} / {records.length}
           </p>
         </div>
@@ -155,15 +155,15 @@ export default function ShoppingTrackerPage() {
       {/* Shopping Records List */}
       <div className="space-y-4">
         {loading ? (
-          <div className="p-8 text-sm text-slate-500">Loading shopping records...</div>
+          <div className="p-8 text-sm text-[#6E675D]">Loading shopping records...</div>
         ) : records.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-2">
-            <Receipt className="w-10 h-10 text-slate-300 mx-auto" />
-            <p className="text-sm font-semibold text-slate-700">No restocking records yet</p>
+          <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-12 text-center space-y-2">
+            <Receipt className="w-10 h-10 text-[#C9C0B0] mx-auto" />
+            <p className="text-sm font-semibold text-[#3B3630]">No restocking records yet</p>
           </div>
         ) : (
           records.map((rec) => (
-            <div key={rec._id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div key={rec._id} className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
                 <div>
                   <div className="flex items-center gap-2.5">
@@ -391,7 +391,7 @@ export default function ShoppingTrackerPage() {
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold"
+              className="px-5 py-2 rounded-sm bg-[#171614] hover:bg-[#2E2B27] text-[#F5F2EB] text-xs font-semibold uppercase tracking-[0.1em]"
             >
               {saving ? 'Saving...' : 'Save Shopping Record'}
             </button>

@@ -20,7 +20,7 @@ function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-500">
+      <div className="min-h-screen flex items-center justify-center bg-[#F5F2EB] text-xs uppercase tracking-[0.14em] text-[#6E675D]">
         Loading Vendra workspace...
       </div>
     );

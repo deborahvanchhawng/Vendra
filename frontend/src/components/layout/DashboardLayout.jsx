@@ -12,10 +12,10 @@ import {
   Menu,
   X,
   ClipboardCheck,
-  Sparkles,
   Store,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import ThemedBackground from '../common/ThemedBackground';
 
 const MANAGER_NAV = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, end: true },
@@ -46,55 +46,55 @@ export default function DashboardLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-[#F5F2EB] flex relative">
+      <ThemedBackground
+        variant="light"
+        className="fixed inset-0 z-0 opacity-45"
+        style={{ position: 'fixed', inset: 0, width: '100%', height: '100%' }}
+      />
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
+          className="fixed inset-0 z-30 bg-[#171614]/40 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#FAF8F4] border-r border-[#DFD8CA] flex flex-col transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-16 px-5 flex items-center justify-between border-b border-slate-100">
-          <NavLink to="/" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-sm">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="font-display font-extrabold text-lg tracking-tight text-slate-900 block leading-none">
-                Vendra
-              </span>
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-brand-600">
-                AutoCommerce
-              </span>
-            </div>
+        <div className="h-16 px-5 flex items-center justify-between border-b border-[#DFD8CA]">
+          <NavLink to="/" className="flex flex-col">
+            <span className="font-display font-bold text-2xl tracking-[0.06em] uppercase text-[#171614] leading-none">
+              VENDRA
+            </span>
+            <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#6E675D] mt-0.5">
+              AutoCommerce
+            </span>
           </NavLink>
           <button
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+            className="lg:hidden p-1.5 rounded-lg text-[#6E675D] hover:bg-[#ECE7DC]"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70">
+        <div className="px-4 py-3.5 border-b border-[#DFD8CA] bg-[#F5F2EB]/60">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-indigo-100 text-brand-700 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[#171614] text-[#F5F2EB] flex items-center justify-center shrink-0">
               <Store className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-slate-900 truncate">
+              <p className="text-xs font-semibold text-[#171614] truncate">
                 {business?.name || 'My Local Store'}
               </p>
-              <p className="text-[11px] text-slate-500 truncate">
+              <p className="text-[11px] text-[#6E675D] truncate">
                 {business?.category || 'Local Business'} ·{' '}
-                <span className="capitalize font-medium text-brand-600">{user?.role}</span>
+                <span className="capitalize font-semibold text-[#171614]">{user?.role}</span>
               </p>
             </div>
           </div>
@@ -110,10 +110,10 @@ export default function DashboardLayout() {
                 end={item.end}
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                  `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold uppercase tracking-[0.08em] transition-all ${
                     isActive
-                      ? 'bg-brand-50 text-brand-700 shadow-sm ring-1 ring-brand-500/15'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'bg-[#171614] text-[#F5F2EB] shadow-sm'
+                      : 'text-[#544E46] hover:bg-[#ECE7DC] hover:text-[#171614]'
                   }`
                 }
               >
@@ -124,14 +124,14 @@ export default function DashboardLayout() {
           })}
         </nav>
 
-        <div className="p-3 border-t border-slate-100">
+        <div className="p-3 border-t border-[#DFD8CA]">
           <div className="px-3 py-2 mb-1">
-            <p className="text-xs font-semibold text-slate-800 truncate">{user?.name}</p>
-            <p className="text-[11px] text-slate-500 truncate">{user?.email}</p>
+            <p className="text-xs font-semibold text-[#171614] truncate">{user?.name}</p>
+            <p className="text-[11px] text-[#6E675D] truncate">{user?.email}</p>
           </div>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-rose-600 hover:bg-rose-50 transition"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold uppercase tracking-[0.08em] text-rose-700 hover:bg-rose-50 transition"
           >
             <LogOut className="w-4 h-4" />
             <span>Sign out</span>
@@ -140,29 +140,29 @@ export default function DashboardLayout() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
+      <div className="relative z-10 flex-1 flex flex-col min-w-0">
+        <header className="h-16 bg-[#FAF8F4]/95 backdrop-blur-sm border-b border-[#DFD8CA] px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100"
+              className="lg:hidden p-2 rounded-lg text-[#3B3630] hover:bg-[#ECE7DC]"
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="hidden sm:flex items-center gap-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <div className="hidden sm:flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-800 bg-emerald-50/80 border border-emerald-200 px-3 py-1 rounded-full">
+              <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
               Live Inventory Sync Active
             </div>
           </div>
 
           <div className="flex items-center gap-3">
             {business?.socialIntegrations?.instagramConnected && (
-              <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+              <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-[#544E46] bg-[#ECE7DC] border border-[#DFD8CA] px-3 py-1 rounded-full">
                 IG: {business.socialIntegrations.instagramHandle || 'Connected'}
               </span>
             )}
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 capitalize">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] px-3 py-1 rounded-full bg-[#171614] text-[#F5F2EB] capitalize">
               {user?.role} View
             </span>
           </div>

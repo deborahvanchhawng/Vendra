@@ -47,21 +47,21 @@ export default function AnalyticsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-slate-900">
+          <h1 className="font-display text-3xl font-semibold text-[#171614]">
             Sales & Inventory Analytics
           </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-sm text-[#6E675D] mt-0.5">
             Track daily, weekly, and monthly revenue against shopping restock expenditure.
           </p>
         </div>
 
-        <div className="inline-flex bg-white border border-slate-200 rounded-xl p-1">
+        <div className="inline-flex bg-[#FAF8F4] border border-[#DFD8CA] rounded-sm p-1">
           {['daily', 'weekly', 'monthly'].map((tf) => (
             <button
               key={tf}
               onClick={() => setTimeframe(tf)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold capitalize transition ${
-                timeframe === tf ? 'bg-brand-600 text-white' : 'text-slate-600 hover:text-slate-900'
+              className={`px-3.5 py-1.5 rounded-sm text-xs font-semibold uppercase tracking-[0.1em] transition ${
+                timeframe === tf ? 'bg-[#171614] text-[#F5F2EB]' : 'text-[#544E46] hover:text-[#171614]'
               }`}
             >
               {tf}
@@ -100,36 +100,36 @@ export default function AnalyticsPage() {
 
       <div className="grid lg:grid-cols-2 gap-6">
         {/* Revenue vs Expenditure */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <h2 className="font-bold text-slate-900 capitalize">
+        <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
+          <h2 className="font-display text-xl font-semibold text-[#171614] capitalize">
             {timeframe} Revenue vs Shopping Expenditure
           </h2>
-          <p className="text-xs text-slate-500 mb-4">Calculated from live orders & shopping records</p>
+          <p className="text-xs text-[#6E675D] mb-4">Calculated from live orders & shopping records</p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#64748B' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#ECE7DC" />
+                <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#6E675D' }} />
+                <YAxis tick={{ fontSize: 11, fill: '#6E675D' }} />
                 <Tooltip
                   formatter={(v) => formatMoney(v)}
-                  contentStyle={{ borderRadius: 12, borderColor: '#E2E8F0', fontSize: 12 }}
+                  contentStyle={{ borderRadius: 8, borderColor: '#DFD8CA', fontSize: 12 }}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Area
                   type="monotone"
                   dataKey="revenue"
                   name="Revenue"
-                  stroke="#4F46E5"
-                  fill="#EEF2FF"
+                  stroke="#171614"
+                  fill="#ECE7DC"
                   strokeWidth={2.5}
                 />
                 <Area
                   type="monotone"
                   dataKey="expenditure"
                   name="Shopping Spend"
-                  stroke="#F59E0B"
-                  fill="#FEF3C7"
+                  stroke="#8C7355"
+                  fill="#F3EBDD"
                   strokeWidth={2}
                 />
               </AreaChart>
@@ -138,20 +138,20 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Inventory Trends */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <h2 className="font-bold text-slate-900">Inventory Stock Distribution</h2>
-          <p className="text-xs text-slate-500 mb-4">Available vs Reserved vs Sold per product</p>
+        <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
+          <h2 className="font-display text-xl font-semibold text-[#171614]">Inventory Stock Distribution</h2>
+          <p className="text-xs text-[#6E675D] mb-4">Available vs Reserved vs Sold per product</p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.inventoryTrends}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                <Tooltip contentStyle={{ borderRadius: 12, borderColor: '#E2E8F0', fontSize: 12 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#ECE7DC" />
+                <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#6E675D' }} />
+                <YAxis tick={{ fontSize: 11, fill: '#6E675D' }} />
+                <Tooltip contentStyle={{ borderRadius: 8, borderColor: '#DFD8CA', fontSize: 12 }} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="available" name="Available" stackId="a" fill="#10B981" />
-                <Bar dataKey="reserved" name="Reserved" stackId="a" fill="#F59E0B" />
-                <Bar dataKey="sold" name="Sold" fill="#6366F1" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="available" name="Available" stackId="a" fill="#4D7C5F" />
+                <Bar dataKey="reserved" name="Reserved" stackId="a" fill="#C48B3B" />
+                <Bar dataKey="sold" name="Sold" fill="#171614" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -160,41 +160,41 @@ export default function AnalyticsPage() {
 
       {/* Best-selling vs Slow-moving */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
           <div className="flex items-center gap-2 mb-4">
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
-            <h2 className="font-bold text-slate-900">Best-Selling Products</h2>
+            <TrendingUp className="w-4 h-4 text-emerald-700" />
+            <h2 className="font-display text-xl font-semibold text-[#171614]">Best-Selling Products</h2>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#ECE7DC]">
             {data.bestSellingProducts.map((p) => (
               <div key={p._id} className="py-3 flex items-center justify-between text-sm">
                 <div>
-                  <p className="font-semibold text-slate-900">{p.name}</p>
-                  <p className="text-xs text-slate-500">{p.category} · {formatMoney(p.price)}</p>
+                  <p className="font-semibold text-[#171614]">{p.name}</p>
+                  <p className="text-xs text-[#6E675D]">{p.category} · {formatMoney(p.price)}</p>
                 </div>
                 <div className="text-right">
-                  <p className="font-bold text-emerald-700">{p.soldStock} sold</p>
-                  <p className="text-xs text-slate-500">{p.availableStock} left</p>
+                  <p className="font-bold text-emerald-800">{p.soldStock} sold</p>
+                  <p className="text-xs text-[#6E675D]">{p.availableStock} left</p>
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
           <div className="flex items-center gap-2 mb-4">
-            <TrendingDown className="w-4 h-4 text-amber-600" />
-            <h2 className="font-bold text-slate-900">Slow-Moving Products</h2>
+            <TrendingDown className="w-4 h-4 text-[#C48B3B]" />
+            <h2 className="font-display text-xl font-semibold text-[#171614]">Slow-Moving Products</h2>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#ECE7DC]">
             {data.slowMovingProducts.map((p) => (
               <div key={p._id} className="py-3 flex items-center justify-between text-sm">
                 <div>
-                  <p className="font-semibold text-slate-900">{p.name}</p>
-                  <p className="text-xs text-slate-500">{p.category} · {formatMoney(p.price)}</p>
+                  <p className="font-semibold text-[#171614]">{p.name}</p>
+                  <p className="text-xs text-[#6E675D]">{p.category} · {formatMoney(p.price)}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-xs font-semibold text-slate-600">{p.soldStock} sold</span>
+                  <span className="text-xs font-semibold text-[#544E46]">{p.soldStock} sold</span>
                   <StatusBadge value={p.availability} />
                 </div>
               </div>

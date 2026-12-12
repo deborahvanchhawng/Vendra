@@ -37,48 +37,48 @@ export default function EmployeeTasksPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-bold text-slate-900">Employee Packing Tasks</h1>
-        <p className="text-sm text-slate-500 mt-0.5">
+        <h1 className="font-display text-3xl font-semibold text-[#171614]">Employee Packing Tasks</h1>
+        <p className="text-sm text-[#6E675D] mt-0.5">
           Collect items from shelves, verify quality, pack properly, and place at the dispatch counter.
         </p>
       </div>
 
       {loading ? (
-        <div className="p-8 text-sm text-slate-500">Loading your packing queue...</div>
+        <div className="p-8 text-sm text-[#6E675D]">Loading your packing queue...</div>
       ) : tasks.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-2">
-          <PackageCheck className="w-10 h-10 text-slate-300 mx-auto" />
-          <p className="text-sm font-semibold text-slate-700">No packing tasks assigned right now</p>
-          <p className="text-xs text-slate-500">
+        <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-12 text-center space-y-2">
+          <PackageCheck className="w-10 h-10 text-[#C9C0B0] mx-auto" />
+          <p className="text-sm font-semibold text-[#3B3630]">No packing tasks assigned right now</p>
+          <p className="text-xs text-[#6E675D]">
             Tasks appear automatically as soon as the manager confirms a customer order.
           </p>
         </div>
       ) : (
         <div className="grid md:grid-cols-2 gap-5">
           {tasks.map((t) => (
-            <div key={t._id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
+            <div key={t._id} className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5 space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
-                    <Bell className="w-4 h-4 text-brand-600" />
-                    <span className="font-bold text-slate-900">{t.orderNumber}</span>
+                    <Bell className="w-4 h-4 text-[#8C7355]" />
+                    <span className="font-bold text-[#171614]">{t.orderNumber}</span>
                     <StatusBadge value={t.status} />
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-[#6E675D] mt-1">
                     Customer: {t.customerName} · {t.deliveryOption}
                   </p>
                 </div>
                 {!t.assignedTo && (
                   <button
                     onClick={() => updateTask(t._id, { claimTask: true }, 'Task claimed!')}
-                    className="px-3 py-1.5 rounded-lg bg-brand-50 text-brand-700 text-xs font-semibold hover:bg-brand-100"
+                    className="px-3 py-1.5 rounded-sm bg-[#171614] text-[#F5F2EB] text-xs font-semibold hover:bg-[#2E2B27]"
                   >
                     Claim Task
                   </button>
                 )}
               </div>
 
-              <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-3.5 text-xs text-indigo-950 font-medium leading-relaxed">
+              <div className="bg-[#ECE7DC] border border-[#DFD8CA] rounded-sm p-3.5 text-xs text-[#171614] font-medium leading-relaxed">
                 {t.instructions}
               </div>
 

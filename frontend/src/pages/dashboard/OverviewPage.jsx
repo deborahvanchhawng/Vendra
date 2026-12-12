@@ -78,23 +78,23 @@ export default function OverviewPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-slate-900">
+          <h1 className="font-display text-3xl font-semibold text-[#171614]">
             {business?.name || 'Business'} Overview
           </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-sm text-[#6E675D] mt-0.5">
             Live database metrics across inventory, AI DMs, orders, and fulfillment.
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
           <Link
             to="/dashboard/ai-assistant"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition shadow-sm"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-sm bg-[#171614] hover:bg-[#2E2B27] text-[#F5F2EB] text-xs font-semibold uppercase tracking-[0.12em] transition"
           >
             <Bot className="w-4 h-4" /> Open AI DM Inbox
           </Link>
           <Link
             to="/dashboard/shopping-tracker"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-sm bg-[#FAF8F4] hover:bg-[#ECE7DC] border border-[#DFD8CA] text-[#171614] text-xs font-semibold uppercase tracking-[0.12em] transition"
           >
             Log Restock Trip
           </Link>
@@ -135,15 +135,15 @@ export default function OverviewPage() {
 
       {/* Charts */}
       <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div className="lg:col-span-2 bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="font-bold text-slate-900">7-Day Sales Trend</h2>
-              <p className="text-xs text-slate-500">Order revenue excluding cancelled orders</p>
+              <h2 className="font-display text-xl font-semibold text-[#171614]">7-Day Sales Trend</h2>
+              <p className="text-xs text-[#6E675D]">Order revenue excluding cancelled orders</p>
             </div>
             <Link
               to="/dashboard/analytics"
-              className="text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1"
+              className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#171614] hover:text-[#8C7355] inline-flex items-center gap-1"
             >
               Full Analytics <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
@@ -153,21 +153,21 @@ export default function OverviewPage() {
               <AreaChart data={data.salesChart}>
                 <defs>
                   <linearGradient id="salesGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#4F46E5" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#171614" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="#171614" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748B' }} />
-                <YAxis tick={{ fontSize: 12, fill: '#64748B' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#ECE7DC" />
+                <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#6E675D' }} />
+                <YAxis tick={{ fontSize: 12, fill: '#6E675D' }} />
                 <Tooltip
                   formatter={(val) => [formatMoney(val), 'Sales']}
-                  contentStyle={{ borderRadius: 12, borderColor: '#E2E8F0', fontSize: 12 }}
+                  contentStyle={{ borderRadius: 8, borderColor: '#DFD8CA', fontSize: 12 }}
                 />
                 <Area
                   type="monotone"
                   dataKey="sales"
-                  stroke="#4F46E5"
+                  stroke="#171614"
                   strokeWidth={2.5}
                   fill="url(#salesGrad)"
                 />
@@ -176,22 +176,22 @@ export default function OverviewPage() {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <h2 className="font-bold text-slate-900">Orders by Status</h2>
-          <p className="text-xs text-slate-500 mb-4">Live order pipeline distribution</p>
+        <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
+          <h2 className="font-display text-xl font-semibold text-[#171614]">Orders by Status</h2>
+          <p className="text-xs text-[#6E675D] mb-4">Live order pipeline distribution</p>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.statusBreakdown} layout="vertical" margin={{ left: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#ECE7DC" />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#6E675D' }} />
                 <YAxis
                   type="category"
                   dataKey="status"
                   width={80}
-                  tick={{ fontSize: 11, fill: '#475569' }}
+                  tick={{ fontSize: 11, fill: '#3B3630' }}
                 />
-                <Tooltip contentStyle={{ borderRadius: 12, borderColor: '#E2E8F0', fontSize: 12 }} />
-                <Bar dataKey="count" fill="#6366F1" radius={[0, 6, 6, 0]} />
+                <Tooltip contentStyle={{ borderRadius: 8, borderColor: '#DFD8CA', fontSize: 12 }} />
+                <Bar dataKey="count" fill="#8C7355" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -200,30 +200,30 @@ export default function OverviewPage() {
 
       {/* Low Stock Alerts & Recent Activity */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-500" />
-              <h2 className="font-bold text-slate-900">Low & Out-of-Stock Notifications</h2>
+              <AlertTriangle className="w-4 h-4 text-[#C48B3B]" />
+              <h2 className="font-display text-xl font-semibold text-[#171614]">Low & Out-of-Stock Notifications</h2>
             </div>
             <Link
               to="/dashboard/inventory"
-              className="text-xs font-semibold text-brand-600 hover:text-brand-700"
+              className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#171614] hover:text-[#8C7355]"
             >
               Manage Stock
             </Link>
           </div>
           {data.lowStockProducts.length === 0 ? (
-            <p className="text-sm text-slate-500 py-6 text-center">
+            <p className="text-sm text-[#6E675D] py-6 text-center">
               All products are currently well stocked.
             </p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[#ECE7DC]">
               {data.lowStockProducts.map((p) => (
                 <div key={p._id} className="py-3 flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">{p.name}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-sm font-semibold text-[#171614]">{p.name}</p>
+                    <p className="text-xs text-[#6E675D]">
                       Available: <strong>{p.availableStock}</strong> · Reserved: {p.reservedStock} · Threshold: {p.lowStockThreshold}
                     </p>
                   </div>
@@ -231,7 +231,7 @@ export default function OverviewPage() {
                     <StatusBadge value={p.availability} />
                     <Link
                       to="/dashboard/shopping-tracker"
-                      className="text-xs font-semibold text-brand-600 hover:underline"
+                      className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8C7355] hover:text-[#171614] hover:underline"
                     >
                       Restock
                     </Link>
@@ -242,26 +242,26 @@ export default function OverviewPage() {
           )}
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-brand-600" />
-              <h2 className="font-bold text-slate-900">Recent Customer & Store Activity</h2>
+              <Activity className="w-4 h-4 text-[#8C7355]" />
+              <h2 className="font-display text-xl font-semibold text-[#171614]">Recent Customer & Store Activity</h2>
             </div>
-            <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1 text-xs text-[#6E675D]">
               <ClipboardList className="w-3.5 h-3.5" /> {m.pendingPackingTasks} packing open
             </span>
           </div>
           {data.recentActivities.length === 0 ? (
-            <p className="text-sm text-slate-500 py-6 text-center">No activity logged yet.</p>
+            <p className="text-sm text-[#6E675D] py-6 text-center">No activity logged yet.</p>
           ) : (
             <div className="space-y-3 max-h-72 overflow-y-auto scrollbar-thin pr-1">
               {data.recentActivities.map((act) => (
                 <div key={act._id} className="flex items-start gap-3 text-sm">
-                  <span className="w-2 h-2 rounded-full bg-brand-500 mt-1.5 shrink-0" />
+                  <span className="w-2 h-2 rounded-full bg-[#8C7355] mt-1.5 shrink-0" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-slate-800 text-xs sm:text-sm">{act.message}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
+                    <p className="text-[#3B3630] text-xs sm:text-sm">{act.message}</p>
+                    <p className="text-[11px] text-[#8F877B] mt-0.5">
                       {new Date(act.createdAt).toLocaleString()}
                     </p>
                   </div>
@@ -273,17 +273,17 @@ export default function OverviewPage() {
       </div>
 
       {/* Recent Orders */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="font-bold text-slate-900">Recent Orders</h2>
-          <Link to="/dashboard/orders" className="text-xs font-semibold text-brand-600 hover:text-brand-700">
+          <h2 className="font-display text-xl font-semibold text-[#171614]">Recent Orders</h2>
+          <Link to="/dashboard/orders" className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#171614] hover:text-[#8C7355]">
             View All Orders
           </Link>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-100 text-xs uppercase text-slate-400">
+              <tr className="border-b border-[#DFD8CA] text-[11px] uppercase tracking-[0.12em] text-[#6E675D]">
                 <th className="py-2.5 pr-4">Order</th>
                 <th className="py-2.5 pr-4">Customer</th>
                 <th className="py-2.5 pr-4">Total</th>
@@ -291,7 +291,7 @@ export default function OverviewPage() {
                 <th className="py-2.5">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#ECE7DC]">
               {data.recentOrders.map((o) => (
                 <tr key={o._id}>
                   <td className="py-3 pr-4 font-semibold text-slate-900">{o.orderNumber}</td>

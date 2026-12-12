@@ -1,428 +1,490 @@
 import { Link } from 'react-router-dom';
+import ThemedBackground from '../components/common/ThemedBackground';
 import {
-  Sparkles,
   Bot,
   PackageCheck,
   ShoppingBag,
   Receipt,
   BarChart3,
-  MessageSquare,
   ArrowRight,
-  CheckCircle2,
   ShieldCheck,
   Layers,
-  Zap,
   Store,
   Coffee,
   Shirt,
   Tag,
+  MessageSquare,
+  Truck,
+  Sparkles,
 } from 'lucide-react';
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-white text-slate-900">
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-sm">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div className="flex items-center">
-              <span className="font-display font-extrabold text-xl tracking-tight text-slate-900">
-                Vendra
-              </span>
-              <span className="hidden sm:inline-block ml-2 text-xs font-semibold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-full">
-                AutoCommerce
-              </span>
-            </div>
-          </Link>
+    <div className="min-h-screen bg-[#F5F2EB] text-[#171614]">
+      {/* Top Announcement Strip (NORA style) */}
+      <div className="bg-[#6B6257] text-[#F5F2EB] text-[10px] sm:text-[11px] uppercase tracking-[0.14em] py-2 px-4">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+          <span className="hidden sm:inline">AUTOCOMMERCE PLATFORM FOR LOCAL SHOPS</span>
+          <span className="mx-auto sm:mx-0 font-medium">
+            YOUR BUSINESS · YOUR INVENTORY · YOUR AI ASSISTANT
+          </span>
+          <span className="hidden md:inline">IG & FB DM AUTOMATION · 24/7</span>
+        </div>
+      </div>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
-            <a href="#problem" className="hover:text-slate-900 transition">Problem</a>
-            <a href="#how-it-works" className="hover:text-slate-900 transition">How It Works</a>
-            <a href="#features" className="hover:text-slate-900 transition">Features</a>
-            <a href="#models" className="hover:text-slate-900 transition">Operating Models</a>
-            <a href="#businesses" className="hover:text-slate-900 transition">Who It's For</a>
+      {/* Minimal Editorial Navbar */}
+      <header className="sticky top-0 z-30 bg-[#F5F2EB]/95 backdrop-blur-md border-b border-[#DFD8CA]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <nav className="hidden md:flex items-center gap-7 text-[11px] font-semibold uppercase tracking-[0.15em] text-[#3B3630]">
+            <a href="#businesses" className="hover:text-[#171614] transition">Catalog</a>
+            <a href="#how-it-works" className="hover:text-[#171614] transition">Workflow</a>
+            <a href="#modules" className="hover:text-[#171614] transition">Modules</a>
+            <a href="#models" className="hover:text-[#171614] transition">Models</a>
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <Link to="/" className="flex items-center gap-2 shrink-0 md:hidden">
+            <span className="font-display font-bold text-2xl tracking-[0.08em] uppercase text-[#171614]">
+              VENDRA
+            </span>
+          </Link>
+
+          <div className="flex items-center gap-3 sm:gap-5 ml-auto shrink-0">
             <Link
               to="/login"
-              className="text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-900 px-2.5 sm:px-3 py-2 whitespace-nowrap"
+              className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#171614] hover:text-[#6E675D] whitespace-nowrap px-2 py-2"
             >
               Sign In
             </Link>
             <Link
               to="/register"
-              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow-sm transition whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] bg-[#171614] hover:bg-[#2E2B27] text-[#F5F2EB] px-4 py-2.5 transition whitespace-nowrap"
             >
-              Get Started <ArrowRight className="w-4 h-4" />
+              Get Started <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-indigo-50/70 via-white to-white pt-14 pb-20 lg:pt-20 lg:pb-28">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-6 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-50 border border-brand-100 text-brand-700 text-xs font-semibold">
-              <Zap className="w-3.5 h-3.5" />
-              AI Inventory & DM Automation for Local Businesses
-            </div>
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight text-slate-900 leading-[1.1]">
-              Your Business.{' '}
-              <span className="text-brand-600">Your Inventory.</span>{' '}
-              Your AI Assistant.
+      {/* Monumental Editorial Hero */}
+      <section className="relative min-h-[600px] pt-4 pb-16 sm:pt-6 sm:pb-20 border-b border-[#DFD8CA] overflow-hidden">
+        <ThemedBackground
+          variant="light"
+          className="absolute inset-0 z-0 opacity-70"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+        />
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* Oversized Masthead */}
+          <div className="text-center select-none overflow-hidden pb-4 sm:pb-6">
+            <h1 className="font-display font-semibold uppercase text-[64px] sm:text-[118px] lg:text-[168px] leading-[0.86] tracking-[0.04em] text-[#171614]">
+              VENDRA
             </h1>
-            <p className="text-lg text-slate-600 leading-relaxed max-w-xl">
-              Vendra powers local thrift shops, cafes, boutiques, and clothing stores with an
-              AI DM sales assistant connected directly to live inventory, atomic order
-              reservation, daily restocking tracking, and team packing workflows.
-            </p>
-            <div className="flex flex-wrap items-center gap-4 pt-2">
-              <Link
-                to="/register"
-                className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-semibold px-6 py-3.5 rounded-xl shadow-lg shadow-brand-600/20 transition"
-              >
-                Launch Your Store <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                to="/login"
-                className="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-semibold px-6 py-3.5 rounded-xl transition"
-              >
-                Explore Live Demo
-              </Link>
-            </div>
-            <div className="flex flex-wrap items-center gap-6 pt-3 text-xs font-medium text-slate-500">
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Zero Hallucinated Prices
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Overselling Prevention
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Instagram & FB Ready
-              </span>
-            </div>
           </div>
 
-          {/* Interactive Preview Card */}
-          <div className="lg:col-span-6">
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl shadow-slate-200/70 p-5 sm:p-6 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-pink-500 to-amber-500 text-white flex items-center justify-center font-bold text-xs">
-                    IG
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-slate-900">Instagram DM Automation</p>
-                    <p className="text-xs text-emerald-600 font-medium">Connected to Live MongoDB Stock</p>
-                  </div>
-                </div>
-                <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  Real-Time Sync
-                </span>
-              </div>
+          <div className="grid lg:grid-cols-12 gap-10 items-center pt-2">
+            <div className="lg:col-span-5 space-y-5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6E675D]">
+                AUTOCOMMERCE · LOCAL RETAIL AI
+              </p>
+              <h2 className="font-display text-4xl sm:text-5xl font-semibold text-[#171614] leading-[1.05]">
+                Warmth in every reply, precision in every stock count.
+              </h2>
+              <p className="text-sm sm:text-base text-[#544E46] leading-relaxed max-w-md">
+                Built for thrift shops, cafes, boutiques, and clothing stores. Turn endless
+                Instagram and Facebook DMs into verified orders with real-time stock reservation,
+                Razorpay links, and daily restocking logs.
+              </p>
 
-              <div className="space-y-3 text-sm">
-                <div className="flex justify-start">
-                  <div className="bg-slate-100 text-slate-800 rounded-2xl rounded-tl-sm px-4 py-2.5 max-w-[82%]">
-                    Hey! Is the Oversized Linen Shirt available in Black size M? What is the price?
-                  </div>
-                </div>
-                <div className="flex justify-end">
-                  <div className="bg-brand-600 text-white rounded-2xl rounded-tr-sm px-4 py-3 max-w-[85%] space-y-1.5 shadow-sm">
-                    <p className="font-medium">
-                      Yes! <strong>Oversized Linen Shirt</strong> is <strong>In Stock</strong> (16 available) at <strong>₹1,299</strong>.
-                    </p>
-                    <p className="text-indigo-100 text-xs">
-                      Colours: Black, Ivory, Sage · Sizes: S, M, L, XL. Would you like to place an order?
-                    </p>
-                  </div>
-                </div>
-                <div className="flex justify-start">
-                  <div className="bg-slate-100 text-slate-800 rounded-2xl rounded-tl-sm px-4 py-2.5 max-w-[82%]">
-                    Yes, 2 in Black size M! UPI payment, Bandra West Mumbai.
-                  </div>
-                </div>
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Link
+                  to="/register"
+                  className="inline-flex items-center gap-2 bg-[#171614] hover:bg-[#2E2B27] text-[#F5F2EB] text-xs font-semibold uppercase tracking-[0.15em] px-6 py-3.5 transition"
+                >
+                  Launch Store
+                </Link>
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-2 bg-transparent hover:bg-[#ECE7DC] text-[#171614] border border-[#171614] text-xs font-semibold uppercase tracking-[0.15em] px-6 py-3.5 transition"
+                >
+                  Live Demo
+                </Link>
               </div>
+            </div>
 
-              <div className="bg-slate-50 rounded-2xl border border-slate-200/80 p-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    Atomic Backend Reservation
-                  </p>
-                  <p className="text-xs font-semibold text-slate-900 mt-0.5">
-                    Order VND-1041 Created · 2 Units Reserved · Packing Ready on Confirm
-                  </p>
+            {/* Framed Editorial DM-to-Stock Showcase */}
+            <div className="lg:col-span-7">
+              <div className="bg-gradient-to-br from-[#DFD5C5] via-[#CBBFA9] to-[#A89882] p-5 sm:p-8 border border-[#C9C0B0]">
+                <div className="bg-[#FAF8F4] border border-[#DFD8CA] p-5 sm:p-6 shadow-xl space-y-4">
+                  <div className="flex items-center justify-between border-b border-[#ECE7DC] pb-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 bg-[#171614] text-[#F5F2EB] flex items-center justify-center text-[11px] font-semibold tracking-wider">
+                        DM
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#171614]">
+                          Instagram & Messenger Live Sync
+                        </p>
+                        <p className="text-[11px] text-[#6E675D]">
+                          Grounded strictly in MongoDB inventory
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] px-2.5 py-1 bg-[#ECE7DC] text-[#171614] border border-[#C9C0B0]">
+                      Real-Time
+                    </span>
+                  </div>
+
+                  <div className="space-y-3 text-sm">
+                    <div className="flex justify-start">
+                      <div className="bg-[#ECE7DC] text-[#171614] px-4 py-2.5 max-w-[82%] text-xs sm:text-sm">
+                        Hi! Is the Oversized Linen Shirt available in Ivory size M? What is the price?
+                      </div>
+                    </div>
+                    <div className="flex justify-end">
+                      <div className="bg-[#171614] text-[#F5F2EB] px-4 py-3 max-w-[85%] space-y-1 text-xs sm:text-sm">
+                        <p>
+                          Yes — <strong>Oversized Linen Shirt</strong> is <strong>In Stock</strong>{' '}
+                          (16 available) at <strong>₹1,299</strong>.
+                        </p>
+                        <p className="text-[#C9C0B0] text-xs">
+                          Colours: Black, Ivory, Sage · Sizes: S, M, L, XL. Shall I reserve one for you?
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-[#F5F2EB] border border-[#DFD8CA] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-[#3B3630]">
+                      Order VND-1041 · Atomic Stock Reserved · Razorpay Link Ready
+                    </span>
+                    <span className="uppercase tracking-[0.12em] text-[10px] font-semibold text-[#6E675D]">
+                      Pending Confirm
+                    </span>
+                  </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold">
-                  Pending Manager Confirm
-                </span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Problem Section */}
-      <section id="problem" className="py-20 bg-slate-50 border-y border-slate-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-widest text-brand-600">The Problem</p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 mt-2">
-              Social DMs shouldn't cause burnout or missed sales
-            </h2>
-            <p className="text-slate-600 mt-3">
-              Thriving Instagram and Facebook shops receive hundreds of repetitive questions every day—often late at night.
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-6 mt-10">
+      {/* Dark Editorial 4-Card Strip (Who It's For - matching NORA's dark band) */}
+      <section id="businesses" className="relative bg-[#161513] text-[#F5F2EB] py-14 sm:py-16 overflow-hidden">
+        <ThemedBackground
+          variant="dark"
+          className="absolute inset-0 z-0 opacity-60"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+        />
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
               {
-                title: 'Overwhelming Repetitive DMs',
-                desc: 'Customers constantly ask "What is the price?", "Is size M available?", or "Do you have it in black?"—pulling owners away from running their shop.',
-                icon: MessageSquare,
+                icon: Tag,
+                title: 'THRIFT SHOPS',
+                desc: 'One-of-one drops with instant reservation & zero overselling.',
+                tone: 'from-[#3D352C] to-[#241F1A]',
               },
               {
-                title: 'Customer Ghosting & Burnout',
-                desc: 'After spending 10 minutes replying manually, shoppers disappear without ordering—wasting valuable time and energy.',
+                icon: Coffee,
+                title: 'LOCAL CAFES',
+                desc: 'Cold brew bottles, pastry boxes, and local pickup pre-orders.',
+                tone: 'from-[#4A3B2C] to-[#261E16]',
+              },
+              {
+                icon: Store,
+                title: 'BOUTIQUES',
+                desc: 'Curated collections with multi-colour, size, and photo sharing.',
+                tone: 'from-[#3A3732] to-[#201E1B]',
+              },
+              {
+                icon: Shirt,
+                title: 'CLOTHING STORES',
+                desc: 'Turn late-night Instagram & Facebook DMs into confirmed sales.',
+                tone: 'from-[#35322E] to-[#1D1B18]',
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.title}
+                  to="/register"
+                  className="group flex items-center gap-4 border border-[#2F2C27] bg-[#1D1B18] hover:border-[#6E675D] p-3.5 transition"
+                >
+                  <div
+                    className={`w-20 h-20 shrink-0 bg-gradient-to-br ${item.tone} flex items-center justify-center border border-[#3B3630]`}
+                  >
+                    <Icon className="w-6 h-6 text-[#DFD8CA]" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.14em] text-[#F5F2EB]">
+                      {item.title}
+                    </h3>
+                    <p className="text-[11px] text-[#A89F91] mt-1 line-clamp-2">{item.desc}</p>
+                    <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em] text-[#DFD8CA] mt-2 group-hover:translate-x-1 transition-transform">
+                      Explore <ArrowRight className="w-3 h-3" />
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Split 50/50 Editorial Section (Problem & Workflow) */}
+      <section id="how-it-works" className="bg-[#FAF8F4] border-b border-[#DFD8CA]">
+        <div className="max-w-7xl mx-auto grid lg:grid-cols-12">
+          <div className="lg:col-span-5 px-6 sm:px-10 lg:px-12 py-16 lg:py-20 flex flex-col justify-center space-y-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6E675D]">
+              END-TO-END WORKFLOW
+            </p>
+            <h2 className="font-display text-4xl sm:text-5xl font-semibold text-[#171614] leading-[1.06]">
+              From late-night DM to dispatch counter.
+            </h2>
+            <p className="text-sm text-[#544E46] leading-relaxed">
+              Stop answering &ldquo;What is the price?&rdquo; or &ldquo;Is size M available?&rdquo;
+              at midnight and losing sales to customer ghosting. Vendra checks live stock, sends
+              product photos, collects delivery & payment details, reserves stock atomically, and
+              assigns packing tasks to your staff.
+            </p>
+            <div className="pt-2">
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-2 bg-[#171614] hover:bg-[#2E2B27] text-[#F5F2EB] text-[11px] font-semibold uppercase tracking-[0.16em] px-6 py-3.5 transition"
+              >
+                Explore Live Dashboard
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 bg-[#E7DFD1] p-8 sm:p-12 flex items-center justify-center">
+            <div className="w-full max-w-xl grid sm:grid-cols-2 gap-4">
+              {[
+                {
+                  step: '01',
+                  title: 'Customer Sends DM',
+                  desc: 'AI reads live inventory prices, sizes, colours, and owner-uploaded photos.',
+                },
+                {
+                  step: '02',
+                  title: 'Checkout & Payment',
+                  desc: 'Collects address & phone, creates Razorpay links, and verifies real payment status.',
+                },
+                {
+                  step: '03',
+                  title: 'Atomic Stock Reserve',
+                  desc: 'Available = Total − Reserved. Concurrent orders never oversell your last piece.',
+                },
+                {
+                  step: '04',
+                  title: 'Confirm & Staff Pack',
+                  desc: 'Manager confirms → stock deducts once → employee collects & stages for dispatch.',
+                },
+              ].map((s) => (
+                <div
+                  key={s.step}
+                  className="bg-[#FAF8F4] border border-[#DFD8CA] p-5 space-y-2 shadow-sm"
+                >
+                  <span className="font-display text-2xl font-bold text-[#8F877B]">{s.step}</span>
+                  <h3 className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-[#171614]">
+                    {s.title}
+                  </h3>
+                  <p className="text-xs text-[#544E46] leading-relaxed">{s.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4-Column Hairline Value Strip (matching NORA's 4-icon strip) */}
+      <section className="py-12 bg-[#F5F2EB] border-b border-[#DFD8CA]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-8">
+          {[
+            {
+              icon: Truck,
+              title: 'REAL-TIME STOCK SYNC',
+              desc: 'Total, Reserved, Available & Sold stay exact across every order.',
+            },
+            {
+              icon: MessageSquare,
+              title: 'ZERO HALLUCINATION AI',
+              desc: 'Never invents prices, sizes, photos, or false payment confirmations.',
+            },
+            {
+              icon: ShieldCheck,
+              title: 'VERIFIED PAYMENTS',
+              desc: 'Razorpay links, HMAC webhooks & UPI UTR manager verification.',
+            },
+            {
+              icon: Sparkles,
+              title: 'STAFF PACKING TASKS',
+              desc: 'Manager confirms → packing instructions go straight to floor staff.',
+            },
+          ].map((v) => {
+            const Icon = v.icon;
+            return (
+              <div key={v.title} className="flex items-start gap-3.5">
+                <Icon className="w-6 h-6 text-[#3B3630] stroke-[1.5] shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#171614]">
+                    {v.title}
+                  </h3>
+                  <p className="text-xs text-[#6E675D] mt-1 leading-relaxed">{v.desc}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 5-Column Showcase Row ("CORE MODULES" matching NORA's "BESTSELLERS" 5-card grid) */}
+      <section id="modules" className="py-16 bg-[#FAF8F4] border-b border-[#DFD8CA]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between mb-8">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6E675D]">
+                PLATFORM ARCHITECTURE
+              </p>
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#171614] mt-1">
+                Core Modules
+              </h2>
+            </div>
+            <Link
+              to="/login"
+              className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#171614] border-b border-[#171614] pb-0.5 hover:text-[#6E675D]"
+            >
+              Open Workspace
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5">
+            {[
+              {
                 icon: Bot,
+                title: 'AI DM Assistant',
+                sub: 'IG & FB automation',
+                tag: 'Live Grounding',
               },
               {
-                title: 'Inventory Mismatches & Overselling',
-                desc: 'Manual tracking leads to selling the same last item to two DM buyers simultaneously, causing cancellations and unhappy customers.',
-                icon: ShieldCheck,
+                icon: PackageCheck,
+                title: 'Inventory Sync',
+                sub: 'Atomic reservations',
+                tag: 'Zero Oversell',
+              },
+              {
+                icon: ShoppingBag,
+                title: 'Orders & Packing',
+                sub: 'Manager + Staff roles',
+                tag: 'Razorpay Ready',
+              },
+              {
+                icon: Receipt,
+                title: 'Shopping Tracker',
+                sub: 'Daily market restocks',
+                tag: '1-Click Sync',
+              },
+              {
+                icon: BarChart3,
+                title: 'Sales Analytics',
+                sub: 'Revenue vs Spend',
+                tag: 'Daily / Monthly',
               },
             ].map((card) => {
               const Icon = card.icon;
               return (
-                <div key={card.title} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                  <div className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-4">
-                    <Icon className="w-5 h-5" />
+                <Link key={card.title} to="/login" className="group block">
+                  <div className="aspect-square bg-[#ECE7DC] border border-[#DFD8CA] group-hover:border-[#171614] transition flex flex-col items-center justify-center p-6 relative">
+                    <span className="absolute top-3 right-3 text-[9px] uppercase tracking-[0.14em] font-semibold text-[#6E675D]">
+                      {card.tag}
+                    </span>
+                    <div className="w-14 h-14 bg-[#FAF8F4] border border-[#DFD8CA] flex items-center justify-center text-[#171614] group-hover:bg-[#171614] group-hover:text-[#F5F2EB] transition">
+                      <Icon className="w-6 h-6 stroke-[1.5]" />
+                    </div>
                   </div>
-                  <h3 className="font-bold text-lg text-slate-900">{card.title}</h3>
-                  <p className="text-sm text-slate-600 mt-2 leading-relaxed">{card.desc}</p>
-                </div>
+                  <div className="mt-3">
+                    <p className="text-xs font-semibold text-[#171614]">{card.title}</p>
+                    <p className="text-[11px] text-[#6E675D] mt-0.5">{card.sub}</p>
+                  </div>
+                </Link>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* How It Works */}
-      <section id="how-it-works" className="py-20">
+      {/* 3 Operating Models Editorial Band */}
+      <section id="models" className="py-16 bg-[#F5F2EB]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto">
-            <p className="text-xs font-bold uppercase tracking-widest text-brand-600">End-to-End Flow</p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 mt-2">
-              From First DM to Dispatch Counter—Synchronized
-            </h2>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-12">
-            {[
-              {
-                step: '01',
-                title: 'Customer Sends a DM',
-                desc: 'AI checks your live inventory database for exact prices, sizes, colours, and available stock.',
-              },
-              {
-                step: '02',
-                title: 'Sales & Delivery Collection',
-                desc: 'AI collects name, phone, delivery address, delivery option, and payment preference naturally.',
-              },
-              {
-                step: '03',
-                title: 'Atomic Stock Reservation',
-                desc: 'Backend validates stock, reserves units immediately to prevent overselling, and notifies the manager.',
-              },
-              {
-                step: '04',
-                title: 'Confirm & Employee Packing',
-                desc: 'Manager confirms order -> stock deducts permanently -> packing staff collects, packs, and stages for dispatch.',
-              },
-            ].map((s) => (
-              <div key={s.step} className="relative bg-slate-50 rounded-2xl p-6 border border-slate-200/80">
-                <span className="font-display text-3xl font-extrabold text-brand-600/30">{s.step}</span>
-                <h3 className="font-bold text-slate-900 mt-2">{s.title}</h3>
-                <p className="text-sm text-slate-600 mt-2 leading-relaxed">{s.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Features */}
-      <section id="features" className="py-20 bg-slate-900 text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-widest text-indigo-400">Platform Modules</p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold mt-2">
-              Everything a modern local store needs in one dashboard
-            </h2>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mt-12">
-            {[
-              {
-                icon: Bot,
-                title: 'AI DM Sales Assistant',
-                desc: 'Answers product inquiries using live database records only. Never hallucinates prices or stock.',
-              },
-              {
-                icon: PackageCheck,
-                title: 'Real-Time Stock Sync',
-                desc: 'Tracks Total, Reserved, Available, and Sold stock with atomic overselling protection and low-stock alerts.',
-              },
-              {
-                icon: ShoppingBag,
-                title: 'Orders & Employee Tasks',
-                desc: 'Full lifecycle from Pending to Delivered with packing instructions assigned straight to your floor staff.',
-              },
-              {
-                icon: Receipt,
-                title: 'Smart Daily Shopping Tracker',
-                desc: 'Log wholesale market trips, purchase prices, and total expenditure—then restock inventory in one click.',
-              },
-              {
-                icon: BarChart3,
-                title: 'Revenue & Inventory Analytics',
-                desc: 'Daily, weekly, and monthly revenue charts, best-selling vs slow-moving products, and spend trends.',
-              },
-              {
-                icon: ShieldCheck,
-                title: 'Strict AI/Backend Guardrails',
-                desc: 'AI requests checks and orders; only authenticated backend logic modifies inventory or confirms payments.',
-              },
-            ].map((f) => {
-              const Icon = f.icon;
-              return (
-                <div key={f.title} className="bg-slate-800/70 border border-slate-700/80 rounded-2xl p-6">
-                  <div className="w-10 h-10 rounded-xl bg-brand-600/20 text-indigo-300 flex items-center justify-center mb-4">
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <h3 className="font-bold text-lg">{f.title}</h3>
-                  <p className="text-sm text-slate-300 mt-2 leading-relaxed">{f.desc}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Operating Models */}
-      <section id="models" className="py-20 bg-slate-50 border-b border-slate-200/70">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-widest text-brand-600">Architecture</p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 mt-2">
-              Three Flexible Operating Models
-            </h2>
-            <p className="text-slate-600 mt-2">
-              Designed to adapt to how your local business already sells—today and as you scale.
+          <div className="max-w-xl mb-10">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6E675D]">
+              OPERATING MODELS
             </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#171614] mt-1">
+              Three flexible ways to run your shop
+            </h2>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-6 mt-10">
+          <div className="grid md:grid-cols-3 gap-6">
             {[
               {
-                badge: 'Model 1',
+                badge: 'Model 01',
                 title: 'In-Built Feature',
-                desc: 'Integrates directly inside your existing Instagram or Facebook business page via Meta webhooks.',
+                desc: 'Connects straight to your existing Instagram & Facebook Business pages via signed Meta webhooks.',
               },
               {
-                badge: 'Model 2',
-                title: 'Independent App (Thread Assistant)',
-                desc: 'Operates autonomously in the background, handling DM conversations, availability checks, and lead capture 24/7.',
+                badge: 'Model 02',
+                title: 'Independent AI Thread',
+                desc: 'Runs autonomously in the background as a standalone AI microservice answering customer DMs 24/7.',
               },
               {
-                badge: 'Model 3',
-                title: 'Small Business Management Website',
-                desc: 'A complete back-office hub managing inventory, orders, employee packing, shopping logs, and sales analytics.',
+                badge: 'Model 03',
+                title: 'Business Management Hub',
+                desc: 'Full store back-office managing inventory, orders, transactions, employee tasks, restocking, and analytics.',
               },
             ].map((m) => (
-              <div key={m.badge} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 bg-brand-50 px-3 py-1 rounded-full">
+              <div key={m.badge} className="bg-[#FAF8F4] border border-[#DFD8CA] p-7 space-y-3">
+                <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#6E675D]">
                   <Layers className="w-3.5 h-3.5" /> {m.badge}
                 </div>
-                <h3 className="font-bold text-xl text-slate-900 mt-4">{m.title}</h3>
-                <p className="text-sm text-slate-600 mt-2 leading-relaxed">{m.desc}</p>
+                <h3 className="font-display text-2xl font-bold text-[#171614]">{m.title}</h3>
+                <p className="text-xs sm:text-sm text-[#544E46] leading-relaxed">{m.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Who Can Use It */}
-      <section id="businesses" className="py-20">
+      {/* Editorial Dark Footer */}
+      <footer className="bg-[#161513] text-[#C9C0B0] py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto">
-            <p className="text-xs font-bold uppercase tracking-widest text-brand-600">Built For Local Commerce</p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 mt-2">
-              Who thrives with Vendra?
-            </h2>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-12">
-            {[
-              { icon: Tag, name: 'Thrift Shops', desc: 'Single-piece vintage drops with instant sold-out protection.' },
-              { icon: Coffee, name: 'Local Cafes', desc: 'Daily cold brew, pastry boxes, and local pickup pre-orders.' },
-              { icon: Store, name: 'Boutiques', desc: 'Curated seasonal edits with multi-colour & size tracking.' },
-              { icon: Shirt, name: 'Clothing Stores', desc: 'High-volume Instagram DM inquiries turned into confirmed orders.' },
-            ].map((b) => {
-              const Icon = b.icon;
-              return (
-                <div key={b.name} className="p-6 rounded-2xl border border-slate-200 bg-white hover:border-brand-500/40 transition">
-                  <div className="w-10 h-10 rounded-xl bg-indigo-50 text-brand-600 flex items-center justify-center mb-4">
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <h3 className="font-bold text-slate-900">{b.name}</h3>
-                  <p className="text-sm text-slate-600 mt-1.5">{b.desc}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA + Footer */}
-      <footer className="bg-slate-950 text-slate-300 pt-16 pb-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-gradient-to-r from-brand-600 to-indigo-700 rounded-3xl p-8 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mb-12 text-white">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 pb-10 border-b border-[#2E2B27]">
             <div>
-              <h3 className="font-display text-2xl sm:text-3xl font-bold">
-                Ready to automate your DMs and inventory?
-              </h3>
-              <p className="text-indigo-100 mt-2 text-sm sm:text-base">
-                Create your store account or jump straight into the live pre-seeded demo dashboard.
+              <span className="font-display text-4xl font-semibold tracking-[0.06em] uppercase text-[#F5F2EB]">
+                VENDRA
+              </span>
+              <p className="text-xs uppercase tracking-[0.16em] text-[#8F877B] mt-1">
+                Your Business. Your Inventory. Your AI Assistant.
               </p>
             </div>
-            <div className="flex flex-wrap gap-3 shrink-0">
+            <div className="flex flex-wrap gap-3">
               <Link
                 to="/register"
-                className="bg-white text-brand-700 hover:bg-indigo-50 font-semibold px-5 py-3 rounded-xl text-sm transition"
+                className="bg-[#F5F2EB] text-[#171614] hover:bg-[#ECE7DC] text-[11px] font-semibold uppercase tracking-[0.14em] px-5 py-3 transition"
               >
-                Create Free Account
+                Create Store Account
               </Link>
               <Link
                 to="/login"
-                className="bg-brand-900/50 hover:bg-brand-900 text-white border border-white/20 font-semibold px-5 py-3 rounded-xl text-sm transition"
+                className="border border-[#544E46] text-[#F5F2EB] hover:border-[#F5F2EB] text-[11px] font-semibold uppercase tracking-[0.14em] px-5 py-3 transition"
               >
                 Sign In to Demo
               </Link>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-800 pt-8 text-xs text-slate-400">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-brand-500" />
-              <span className="font-semibold text-white">Vendra (AutoCommerce)</span> — Your Business. Your Inventory. Your AI Assistant.
-            </div>
-            <p>© {new Date().getFullYear()} Vendra AutoCommerce. Built for local commerce.</p>
+          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-[#8F877B]">
+            <span>Vendra AutoCommerce — AI Inventory & DM Automation</span>
+            <span>© {new Date().getFullYear()} Vendra. Built for local commerce.</span>
           </div>
         </div>
       </footer>

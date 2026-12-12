@@ -7,6 +7,10 @@ import {
   UserPlus,
   CreditCard,
   ClipboardCheck,
+  RefreshCw,
+  Copy,
+  ExternalLink,
+  Receipt,
 } from 'lucide-react';
 import { api, getApiError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -18,8 +22,13 @@ export default function OrdersPage() {
   const { formatMoney } = useAuth();
   const { showToast } = useToast();
 
-  const [tab, setTab] = useState('orders'); // 'orders' | 'tasks'
+  const [tab, setTab] = useState('orders'); // 'orders' | 'transactions' | 'tasks'
   const [orders, setOrders] = useState([]);
+  const [txData, setTxData] = useState({
+    summary: { paidTotal: 0, pendingTotal: 0, codTotal: 0, totalTransactions: 0 },
+    transactions: [],
+    razorpayFeed: { configured: false, items: [] },
+  });
   const [tasks, setTasks] = useState([]);
   const [products, setProducts] = useState([]);
   const [team, setTeam] = useState([]);
@@ -27,6 +36,7 @@ export default function OrdersPage() {
   const [statusFilter, setStatusFilter] = useState('All');
 
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [refInput, setRefInput] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [manualForm, setManualForm] = useState({
     productId: '',
@@ -43,13 +53,15 @@ export default function OrdersPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [ordRes, taskRes, prodRes, setRes] = await Promise.all([
+      const [ordRes, txRes, taskRes, prodRes, setRes] = await Promise.all([
         api.get('/orders', { params: { orderStatus: statusFilter } }),
+        api.get('/orders/transactions'),
         api.get('/tasks'),
         api.get('/products'),
         api.get('/settings'),
       ]);
       setOrders(ordRes.data.orders);
+      setTxData(txRes.data);
       setTasks(taskRes.data.tasks);
       setProducts(prodRes.data.products);
       setTeam(setRes.data.team || []);
@@ -109,14 +121,50 @@ export default function OrdersPage() {
     }
   };
 
-  const handlePaymentUpdate = async (orderId, paymentStatus) => {
+  const openManageModal = (order) => {
+    setSelectedOrder(order);
+    setRefInput(order?.paymentReference || '');
+  };
+
+  const handlePaymentUpdate = async (orderId, paymentStatus, customRef = undefined) => {
     try {
-      await api.patch(`/orders/${orderId}/payment`, { paymentStatus });
+      const body = { paymentStatus };
+      if (customRef !== undefined) body.paymentReference = customRef;
+      const { data } = await api.patch(`/orders/${orderId}/payment`, body);
       showToast(`Payment status updated to ${paymentStatus}.`);
-      setSelectedOrder(null);
+      setSelectedOrder(data.order);
+      setRefInput(data.order.paymentReference || '');
       loadData();
     } catch (err) {
       showToast(getApiError(err), 'error');
+    }
+  };
+
+  const handleCopyText = async (text, label = 'Copied') => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(`${label} copied!`);
+    } catch {
+      showToast('Copy failed — select and copy manually.', 'error');
+    }
+  };
+
+  const handleVerifyRazorpay = async (orderId, createLinkIfMissing = false) => {
+    try {
+      const { data } = await api.post(`/orders/${orderId}/verify-payment`, {
+        createLinkIfMissing,
+      });
+      if (data.verified) {
+        showToast(`Payment verified via Razorpay (${data.order.paymentReference})!`);
+      } else if (data.order?.paymentLinkUrl && createLinkIfMissing) {
+        showToast('Razorpay payment link ready.');
+      } else {
+        showToast(`Current Razorpay status: ${data.order?.paymentStatus || 'Awaiting Payment'}`, 'error');
+      }
+      if (data.order) setSelectedOrder(data.order);
+      loadData();
+    } catch (err) {
+      showToast(getApiError(err, 'Could not verify Razorpay payment.'), 'error');
     }
   };
 
@@ -173,16 +221,16 @@ export default function OrdersPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-slate-900">
+          <h1 className="font-display text-3xl font-semibold text-[#171614]">
             Orders, Delivery & Packing Tasks
           </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-sm text-[#6E675D] mt-0.5">
             Confirm orders to deduct reserved stock, verify payments, and assign packing tasks.
           </p>
         </div>
         <button
           onClick={() => setCreateOpen(true)}
-          className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm"
+          className="inline-flex items-center gap-2 bg-[#171614] hover:bg-[#2E2B27] text-[#F5F2EB] text-xs font-semibold uppercase tracking-[0.12em] px-4 py-2.5 rounded-sm"
         >
           <Plus className="w-4 h-4" /> Create Order
         </button>
@@ -190,30 +238,51 @@ export default function OrdersPage() {
 
       {/* Tabs & Filter */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex bg-white border border-slate-200 rounded-xl p-1">
+        <div className="inline-flex flex-wrap bg-[#FAF8F4] border border-[#DFD8CA] rounded-sm p-1 gap-1">
           <button
             onClick={() => setTab('orders')}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold transition ${
-              tab === 'orders' ? 'bg-brand-600 text-white' : 'text-slate-600 hover:text-slate-900'
+            className={`px-4 py-2 rounded-sm text-xs font-semibold uppercase tracking-[0.08em] transition ${
+              tab === 'orders' ? 'bg-[#171614] text-[#F5F2EB]' : 'text-[#544E46] hover:text-[#171614]'
             }`}
           >
             Customer Orders ({orders.length})
           </button>
           <button
+            onClick={() => setTab('transactions')}
+            className={`px-4 py-2 rounded-sm text-xs font-semibold uppercase tracking-[0.08em] transition inline-flex items-center gap-1.5 ${
+              tab === 'transactions'
+                ? 'bg-[#171614] text-[#F5F2EB]'
+                : 'text-[#544E46] hover:text-[#171614]'
+            }`}
+          >
+            <Receipt className="w-3.5 h-3.5" />
+            Customer Transactions ({txData.transactions.length})
+          </button>
+          <button
             onClick={() => setTab('tasks')}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold transition ${
-              tab === 'tasks' ? 'bg-brand-600 text-white' : 'text-slate-600 hover:text-slate-900'
+            className={`px-4 py-2 rounded-sm text-xs font-semibold uppercase tracking-[0.08em] transition ${
+              tab === 'tasks' ? 'bg-[#171614] text-[#F5F2EB]' : 'text-[#544E46] hover:text-[#171614]'
             }`}
           >
             Employee Packing Tasks ({tasks.length})
           </button>
         </div>
 
+        {tab === 'transactions' && (
+          <button
+            type="button"
+            onClick={loadData}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border border-[#DFD8CA] bg-[#FAF8F4] hover:bg-[#ECE7DC] text-xs font-semibold text-[#171614]"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Refresh Transactions
+          </button>
+        )}
+
         {tab === 'orders' && (
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+            className="px-3.5 py-2 rounded-sm border border-[#DFD8CA] text-sm bg-[#FAF8F4]"
           >
             {['All', 'Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'].map(
               (s) => (
@@ -225,15 +294,15 @@ export default function OrdersPage() {
       </div>
 
       {tab === 'orders' ? (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] overflow-hidden">
           {loading ? (
-            <div className="p-10 text-center text-sm text-slate-500">Loading orders...</div>
+            <div className="p-10 text-center text-sm text-[#6E675D]">Loading orders...</div>
           ) : orders.length === 0 ? (
-            <div className="p-10 text-center text-sm text-slate-500">No orders found.</div>
+            <div className="p-10 text-center text-sm text-[#6E675D]">No orders found.</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                <thead className="bg-[#ECE7DC]/70 border-b border-[#DFD8CA] text-[11px] uppercase tracking-[0.12em] text-[#544E46]">
                   <tr>
                     <th className="py-3 px-4">Order</th>
                     <th className="py-3 px-3">Customer & Delivery</th>
@@ -273,6 +342,11 @@ export default function OrdersPage() {
                       <td className="py-3.5 px-3 space-y-1">
                         <div className="text-xs font-medium text-slate-700">{o.paymentMethod}</div>
                         <StatusBadge value={o.paymentStatus} />
+                        {o.paymentReference && (
+                          <div className="text-[11px] font-mono text-slate-500 truncate max-w-[140px]">
+                            Ref: {o.paymentReference}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3.5 px-3 space-y-1">
                         <div><StatusBadge value={o.orderStatus} /></div>
@@ -288,7 +362,7 @@ export default function OrdersPage() {
                           </button>
                         )}
                         <button
-                          onClick={() => setSelectedOrder(o)}
+                          onClick={() => openManageModal(o)}
                           className="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700"
                         >
                           Manage
@@ -301,29 +375,237 @@ export default function OrdersPage() {
             </div>
           )}
         </div>
+      ) : tab === 'transactions' ? (
+        <div className="space-y-6">
+          {/* Transaction Summary Cards */}
+          <div className="grid sm:grid-cols-3 gap-4">
+            <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6E675D]">
+                Verified Paid
+              </p>
+              <p className="font-display text-3xl font-bold text-[#4D7C5F] mt-1">
+                {formatMoney(txData.summary.paidTotal)}
+              </p>
+            </div>
+            <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6E675D]">
+                Awaiting / Pending Payment
+              </p>
+              <p className="font-display text-3xl font-bold text-[#C48B3B] mt-1">
+                {formatMoney(txData.summary.pendingTotal)}
+              </p>
+            </div>
+            <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6E675D]">
+                Cash on Delivery Orders
+              </p>
+              <p className="font-display text-3xl font-bold text-[#171614] mt-1">
+                {formatMoney(txData.summary.codTotal)}
+              </p>
+            </div>
+          </div>
+
+          {/* Store Order Transactions Ledger */}
+          <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#DFD8CA] flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-xl font-semibold text-[#171614]">Customer Payment Ledger</h2>
+                <p className="text-xs text-[#6E675D]">
+                  Every order transaction, UTR / Razorpay reference, and payment link.
+                </p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-[#ECE7DC]/70 border-b border-[#DFD8CA] text-[11px] uppercase tracking-[0.12em] text-[#544E46]">
+                  <tr>
+                    <th className="py-3 px-4">Order</th>
+                    <th className="py-3 px-3">Customer</th>
+                    <th className="py-3 px-3">Amount</th>
+                    <th className="py-3 px-3">Method & Status</th>
+                    <th className="py-3 px-3">Reference / Razorpay Link</th>
+                    <th className="py-3 px-3">Date</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {txData.transactions.map((tx) => {
+                    const matchedOrder = orders.find((o) => o._id === tx.orderId);
+                    return (
+                      <tr key={tx.orderId} className="hover:bg-slate-50/70">
+                        <td className="py-3.5 px-4 font-bold text-slate-900">{tx.orderNumber}</td>
+                        <td className="py-3.5 px-3">
+                          <p className="font-semibold text-slate-900">{tx.customerName}</p>
+                          <p className="text-xs text-slate-500">{tx.customerPhone}</p>
+                        </td>
+                        <td className="py-3.5 px-3 font-bold text-slate-900">
+                          {formatMoney(tx.totalAmount)}
+                        </td>
+                        <td className="py-3.5 px-3 space-y-1">
+                          <div className="text-xs font-medium text-slate-700">
+                            {tx.paymentMethod}
+                          </div>
+                          <StatusBadge value={tx.paymentStatus} />
+                        </td>
+                        <td className="py-3.5 px-3 text-xs space-y-1">
+                          <div className="font-mono text-slate-700">
+                            {tx.paymentReference || 'No reference yet'}
+                          </div>
+                          {tx.paymentLinkUrl && (
+                            <div className="flex items-center gap-2">
+                              <a
+                                href={tx.paymentLinkUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-brand-600 hover:underline font-medium"
+                              >
+                                <ExternalLink className="w-3 h-3" /> Payment Link
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyText(tx.paymentLinkUrl, 'Payment link')}
+                                className="text-slate-500 hover:text-slate-800"
+                                title="Copy link"
+                              >
+                                <Copy className="w-3 h-3" />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-3 text-xs text-slate-500">
+                          {new Date(tx.paidAt || tx.createdAt).toLocaleString()}
+                        </td>
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1">
+                          {tx.paymentMethod !== 'Cash on Delivery' && (
+                            <button
+                              type="button"
+                              onClick={() => handleVerifyRazorpay(tx.orderId, !tx.paymentLinkUrl)}
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold"
+                            >
+                              {tx.paymentLinkUrl ? 'Verify' : 'Get Link'}
+                            </button>
+                          )}
+                          {matchedOrder && (
+                            <button
+                              type="button"
+                              onClick={() => openManageModal(matchedOrder)}
+                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700"
+                            >
+                              Manage
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Live Razorpay Test Mode Gateway Feed */}
+          <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#DFD8CA] flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-xl font-semibold text-[#171614]">Razorpay Gateway Transactions (Live API)</h2>
+                <p className="text-xs text-[#6E675D]">
+                  Direct payment records fetched from your connected Razorpay account.
+                </p>
+              </div>
+              <span
+                className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
+                  txData.razorpayFeed?.configured
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                }`}
+              >
+                {txData.razorpayFeed?.configured ? 'Razorpay Connected' : 'Not Configured'}
+              </span>
+            </div>
+            {txData.razorpayFeed?.error ? (
+              <div className="p-6 text-xs text-rose-700 bg-rose-50">
+                Razorpay API message: {txData.razorpayFeed.error}
+              </div>
+            ) : !txData.razorpayFeed?.items?.length ? (
+              <div className="p-8 text-center text-xs text-slate-500">
+                No Razorpay payments recorded yet. Create a Razorpay link on an order and complete a
+                test payment to see it appear here automatically.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 uppercase text-slate-500">
+                    <tr>
+                      <th className="py-2.5 px-4">Razorpay Payment ID</th>
+                      <th className="py-2.5 px-3">Order Ref</th>
+                      <th className="py-2.5 px-3">Amount</th>
+                      <th className="py-2.5 px-3">Method</th>
+                      <th className="py-2.5 px-3">VPA / Contact</th>
+                      <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-4">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {txData.razorpayFeed.items.map((rp) => (
+                      <tr key={rp.id}>
+                        <td className="py-3 px-4 font-mono font-semibold text-slate-900">{rp.id}</td>
+                        <td className="py-3 px-3 font-medium text-slate-700">
+                          {rp.orderNumber || rp.description || '—'}
+                        </td>
+                        <td className="py-3 px-3 font-bold text-slate-900">
+                          {formatMoney(rp.amount)}
+                        </td>
+                        <td className="py-3 px-3 uppercase">{rp.method}</td>
+                        <td className="py-3 px-3 text-slate-600">
+                          {rp.vpa || rp.contact || rp.email || '—'}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-semibold ${
+                              rp.status === 'captured'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : rp.status === 'failed'
+                                  ? 'bg-rose-50 text-rose-700'
+                                  : 'bg-amber-50 text-amber-700'
+                            }`}
+                          >
+                            {rp.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-slate-500">
+                          {rp.createdAt ? new Date(rp.createdAt).toLocaleString() : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
       ) : (
         <div className="grid md:grid-cols-2 gap-4">
           {tasks.length === 0 ? (
-            <div className="md:col-span-2 bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+            <div className="md:col-span-2 bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-10 text-center text-sm text-[#6E675D]">
               Confirm a pending order to automatically generate an employee packing task.
             </div>
           ) : (
             tasks.map((t) => (
-              <div key={t._id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
+              <div key={t._id} className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-5 space-y-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-900">{t.orderNumber}</span>
+                      <span className="font-bold text-[#171614]">{t.orderNumber}</span>
                       <StatusBadge value={t.status} />
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-[#6E675D] mt-0.5">
                       Customer: {t.customerName} · {t.deliveryOption}
                     </p>
                   </div>
                   <select
                     value={t.assignedTo || ''}
                     onChange={(e) => handleAssignEmployee(t.orderId, e.target.value)}
-                    className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50"
+                    className="text-xs px-2.5 py-1.5 rounded-sm border border-[#DFD8CA] bg-[#F5F2EB]"
                   >
                     <option value="">Assign employee...</option>
                     {employees.map((emp) => (
@@ -334,7 +616,7 @@ export default function OrdersPage() {
                   </select>
                 </div>
 
-                <div className="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3 text-xs text-indigo-950">
+                <div className="bg-[#ECE7DC] border border-[#DFD8CA] rounded-sm p-3 text-xs text-[#171614]">
                   {t.instructions}
                 </div>
 
@@ -384,23 +666,95 @@ export default function OrdersPage() {
         onClose={() => setSelectedOrder(null)}
         title={selectedOrder ? `Manage Order ${selectedOrder.orderNumber}` : ''}
         subtitle={selectedOrder ? `${selectedOrder.customerName} · ${selectedOrder.customerPhone}` : ''}
+        maxWidth="max-w-2xl"
       >
         {selectedOrder && (
           <div className="space-y-5 text-sm">
-            <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-1 text-xs">
+            <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-1.5 text-xs">
               <p><strong>Address:</strong> {selectedOrder.deliveryAddress}</p>
               <p><strong>Delivery Option:</strong> {selectedOrder.deliveryOption} ({formatMoney(selectedOrder.deliveryFee)})</p>
+              <p><strong>Payment Reference:</strong> <span className="font-mono">{selectedOrder.paymentReference || 'None yet'}</span></p>
+              {selectedOrder.paymentLinkUrl && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong>Razorpay Link:</strong>
+                  <a
+                    href={selectedOrder.paymentLinkUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-brand-600 underline break-all"
+                  >
+                    <ExternalLink className="w-3 h-3" /> {selectedOrder.paymentLinkUrl}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyText(selectedOrder.paymentLinkUrl, 'Razorpay link')}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+                  >
+                    <Copy className="w-3 h-3" /> Copy
+                  </button>
+                </div>
+              )}
               <p><strong>Stock Flags:</strong> Reserved: {selectedOrder.stockReserved ? 'Yes' : 'No'} · Deducted: {selectedOrder.stockDeducted ? 'Yes' : 'No'} · Released: {selectedOrder.stockReleased ? 'Yes' : 'No'}</p>
             </div>
 
-            <div>
-              <p className="text-xs font-bold uppercase text-slate-400 mb-2">Payment Control</p>
+            {selectedOrder.orderStatus === 'Pending' &&
+              selectedOrder.paymentMethod !== 'Cash on Delivery' &&
+              selectedOrder.paymentStatus !== 'Paid' && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900">
+                  Payment is currently <strong>{selectedOrder.paymentStatus}</strong>. Verify payment via Razorpay or check your UPI statement before confirming this order.
+                </div>
+              )}
+
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase text-slate-400">Payment Control</p>
+                {selectedOrder.paymentMethod !== 'Cash on Delivery' && (
+                  <div className="flex flex-wrap gap-2">
+                    {!selectedOrder.paymentLinkUrl && (
+                      <button
+                        type="button"
+                        onClick={() => handleVerifyRazorpay(selectedOrder._id, true)}
+                        className="px-2.5 py-1 rounded-sm bg-[#ECE7DC] text-[#171614] border border-[#C9C0B0] text-xs font-semibold hover:bg-[#DFD8CA]"
+                      >
+                        Create Razorpay Link
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleVerifyRazorpay(selectedOrder._id, false)}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold hover:bg-emerald-100"
+                    >
+                      Verify via Razorpay
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2 items-center">
+                <input
+                  type="text"
+                  value={refInput}
+                  onChange={(e) => setRefInput(e.target.value)}
+                  placeholder="Enter UPI UTR / Razorpay Payment ID..."
+                  className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    handlePaymentUpdate(selectedOrder._id, 'Paid', refInput.trim())
+                  }
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                >
+                  Save Ref & Mark Paid
+                </button>
+              </div>
+
               <div className="flex flex-wrap items-center gap-2">
                 {['Awaiting Payment', 'Payment Pending', 'Paid', 'Failed', 'Cash on Delivery'].map(
                   (ps) => (
                     <button
                       key={ps}
-                      onClick={() => handlePaymentUpdate(selectedOrder._id, ps)}
+                      onClick={() => handlePaymentUpdate(selectedOrder._id, ps, refInput.trim() || undefined)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
                         selectedOrder.paymentStatus === ps
                           ? 'bg-brand-600 text-white border-brand-600'
@@ -434,7 +788,7 @@ export default function OrdersPage() {
                         deliveryStatus: 'Shipped',
                       })
                     }
-                    className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                    className="px-3.5 py-2 rounded-sm bg-[#171614] hover:bg-[#2E2B27] text-[#F5F2EB] text-xs font-semibold inline-flex items-center gap-1.5"
                   >
                     <Truck className="w-4 h-4" /> Mark Shipped
                   </button>
@@ -623,7 +977,7 @@ export default function OrdersPage() {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold"
+              className="px-5 py-2 rounded-sm bg-[#171614] hover:bg-[#2E2B27] text-[#F5F2EB] text-xs font-semibold uppercase tracking-[0.1em]"
             >
               Place Order
             </button>

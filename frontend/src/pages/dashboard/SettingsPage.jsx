@@ -85,8 +85,8 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
-        <h1 className="font-display text-2xl font-bold text-slate-900">Settings</h1>
-        <p className="text-sm text-slate-500 mt-0.5">
+        <h1 className="font-display text-3xl font-semibold text-[#171614]">Settings</h1>
+        <p className="text-sm text-[#6E675D] mt-0.5">
           Manage your business profile, social integrations, payment rules, team, and account.
         </p>
       </div>
@@ -94,10 +94,10 @@ export default function SettingsPage() {
       {isManager && bizForm && (
         <form onSubmit={saveBusiness} className="space-y-6">
           {/* Business Profile */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-sm">
-            <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-              <Store className="w-4 h-4 text-brand-600" />
-              <h2 className="font-bold text-slate-900">Business Profile & Operating Model</h2>
+          <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-6 space-y-4">
+            <div className="flex items-center gap-2 border-b border-[#DFD8CA] pb-3">
+              <Store className="w-4 h-4 text-[#8C7355]" />
+              <h2 className="font-display text-xl font-semibold text-[#171614]">Business Profile & Operating Model</h2>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-4">
@@ -171,10 +171,10 @@ export default function SettingsPage() {
           </div>
 
           {/* Payment Rules */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-sm">
-            <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-              <CreditCard className="w-4 h-4 text-brand-600" />
-              <h2 className="font-bold text-slate-900">Payment & Failed-Payment Rules</h2>
+          <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-6 space-y-4">
+            <div className="flex items-center gap-2 border-b border-[#DFD8CA] pb-3">
+              <CreditCard className="w-4 h-4 text-[#8C7355]" />
+              <h2 className="font-display text-xl font-semibold text-[#171614]">Payment & Failed-Payment Rules</h2>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-4">
@@ -243,10 +243,10 @@ export default function SettingsPage() {
           </div>
 
           {/* Social Integrations */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-sm">
-            <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-              <Share2 className="w-4 h-4 text-brand-600" />
-              <h2 className="font-bold text-slate-900">Instagram & Facebook Connection</h2>
+          <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-6 space-y-4">
+            <div className="flex items-center gap-2 border-b border-[#DFD8CA] pb-3">
+              <Share2 className="w-4 h-4 text-[#8C7355]" />
+              <h2 className="font-display text-xl font-semibold text-[#171614]">Instagram & Facebook Connection</h2>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-4">
@@ -286,6 +286,46 @@ export default function SettingsPage() {
                     })
                   }
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Instagram Account / Page ID
+                </label>
+                <input
+                  type="text"
+                  value={bizForm.socialIntegrations?.instagramPageId || ''}
+                  onChange={(e) =>
+                    setBizForm({
+                      ...bizForm,
+                      socialIntegrations: {
+                        ...bizForm.socialIntegrations,
+                        instagramPageId: e.target.value.trim(),
+                      },
+                    })
+                  }
+                  placeholder="e.g. 17841400..."
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Facebook Page ID
+                </label>
+                <input
+                  type="text"
+                  value={bizForm.socialIntegrations?.facebookPageId || ''}
+                  onChange={(e) =>
+                    setBizForm({
+                      ...bizForm,
+                      socialIntegrations: {
+                        ...bizForm.socialIntegrations,
+                        facebookPageId: e.target.value.trim(),
+                      },
+                    })
+                  }
+                  placeholder="e.g. 1530130646842531"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono"
                 />
               </div>
             </div>
@@ -337,7 +377,7 @@ export default function SettingsPage() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl shadow-sm"
+              className="inline-flex items-center gap-2 bg-[#171614] hover:bg-[#2E2B27] text-[#F5F2EB] text-xs font-semibold uppercase tracking-[0.12em] px-5 py-3 rounded-sm"
             >
               <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Business Settings'}
             </button>
@@ -347,10 +387,10 @@ export default function SettingsPage() {
 
       {/* Team / Employee Management */}
       {isManager && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-sm">
-          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-            <UserPlus className="w-4 h-4 text-brand-600" />
-            <h2 className="font-bold text-slate-900">Employee Packing Staff</h2>
+        <div className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-6 space-y-4">
+          <div className="flex items-center gap-2 border-b border-[#DFD8CA] pb-3">
+            <UserPlus className="w-4 h-4 text-[#8C7355]" />
+            <h2 className="font-display text-xl font-semibold text-[#171614]">Employee Packing Staff</h2>
           </div>
 
           <form onSubmit={addTeamMember} className="grid sm:grid-cols-4 gap-3 items-end">
@@ -422,10 +462,10 @@ export default function SettingsPage() {
       )}
 
       {/* Account Settings */}
-      <form onSubmit={saveAccount} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-sm">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <Shield className="w-4 h-4 text-brand-600" />
-          <h2 className="font-bold text-slate-900">Account Settings</h2>
+      <form onSubmit={saveAccount} className="bg-[#FAF8F4]/95 backdrop-blur-sm rounded-sm border border-[#DFD8CA] p-6 space-y-4">
+        <div className="flex items-center gap-2 border-b border-[#DFD8CA] pb-3">
+          <Shield className="w-4 h-4 text-[#8C7355]" />
+          <h2 className="font-display text-xl font-semibold text-[#171614]">Account Settings</h2>
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4">
