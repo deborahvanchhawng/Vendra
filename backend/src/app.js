@@ -1,6 +1,9 @@
 import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { env } from './config/env.js';
 import { UPLOADS_DIR } from './middleware/upload.js';
 import { errorHandler } from './middleware/errorHandler.js';
@@ -16,6 +19,10 @@ import analyticsRoutes from './routes/analytics.js';
 import settingsRoutes from './routes/settings.js';
 import webhookRoutes from './routes/webhooks.js';
 import internalAiRoutes from './routes/internalAi.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const FRONTEND_DIST = path.resolve(__dirname, '../../frontend/dist');
+const FRONTEND_INDEX = path.join(FRONTEND_DIST, 'index.html');
 
 export function createApp() {
   const app = express();
@@ -75,6 +82,13 @@ export function createApp() {
   app.use('/api/settings', settingsRoutes);
   app.use('/api/webhooks', webhookRoutes);
   app.use('/api/internal', internalAiRoutes);
+
+  if (fs.existsSync(FRONTEND_INDEX)) {
+    app.use(express.static(FRONTEND_DIST));
+    app.get(/^\/(?!api(?:\/|$)|uploads(?:\/|$)).*/, (_req, res) => {
+      res.sendFile(FRONTEND_INDEX);
+    });
+  }
 
   app.use((req, res) => {
     res.status(404).json({ error: `Route not found: ${req.method} ${req.originalUrl}` });

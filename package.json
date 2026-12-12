@@ -7,6 +7,8 @@
     "dev": "concurrently -n BACKEND,AI,FRONTEND -c blue,green,magenta \"npm --prefix backend run dev\" \"npm --prefix ai-integration run dev\" \"npm --prefix frontend run dev\"",
     "start": "concurrently -n BACKEND,AI -c blue,green \"npm --prefix backend start\" \"npm --prefix ai-integration start\"",
     "build": "npm --prefix frontend run build",
+    "build:render": "npm --prefix backend install && npm --prefix ai-integration install && npm --prefix frontend install && npm --prefix frontend run build",
+    "start:single": "npm --prefix backend start",
     "test": "npm --prefix ai-integration test && npm --prefix backend test"
   },
   "devDependencies": {

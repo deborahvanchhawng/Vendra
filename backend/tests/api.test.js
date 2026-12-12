@@ -749,4 +749,17 @@ describe('Vendra AutoCommerce Backend Integration Tests', () => {
     assert.equal(last2.actionTaken, 'no_product_image');
     assert.equal(last2.imageUrl, '');
   });
+
+  it('keeps unknown /api routes 404 JSON and serves frontend SPA when built', async () => {
+    const apiNotFound = await request(app).get('/api/nonexistent-endpoint');
+    assert.equal(apiNotFound.status, 404);
+    assert.match(apiNotFound.body.error || '', /Route not found/);
+
+    const rootRes = await request(app).get('/');
+    if (rootRes.status === 200) {
+      assert.match(rootRes.headers['content-type'] || '', /text\/html/);
+    } else {
+      assert.equal(rootRes.status, 404);
+    }
+  });
 });
