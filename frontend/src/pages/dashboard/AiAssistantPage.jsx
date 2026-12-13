@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   Bot,
   Send,
@@ -34,6 +34,10 @@ export default function AiAssistantPage() {
   const [messageMode, setMessageMode] = useState('customer'); // 'customer' (simulator) | 'manager'
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
+  const chatEndRef = useRef(null);
+  const lastConvIdRef = useRef(null);
+  const lastMsgCountRef = useRef(0);
 
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [newChatForm, setNewChatForm] = useState({
@@ -43,27 +47,71 @@ export default function AiAssistantPage() {
     initialMessage: 'Hi! Do you have the Oversized Linen Shirt in size M? What is the price?',
   });
 
-  const fetchConversations = useCallback(async () => {
-    try {
-      const { data } = await api.get('/conversations', {
-        params: { channel: channelFilter },
-      });
-      setConversations(data.conversations);
-      if (!selectedId && data.conversations.length > 0) {
-        setSelectedId(data.conversations[0]._id);
+  useEffect(() => {
+    sendingRef.current = sending;
+  }, [sending]);
+
+  const fetchConversations = useCallback(
+    async ({ silent = false } = {}) => {
+      try {
+        const { data } = await api.get('/conversations', {
+          params: { channel: channelFilter },
+        });
+        setConversations(data.conversations);
+        if (data.conversations.length > 0) {
+          setSelectedId((prev) => prev || data.conversations[0]._id);
+        }
+      } catch (err) {
+        if (!silent) {
+          showToast(getApiError(err, 'Failed to load conversations.'), 'error');
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
       }
-    } catch (err) {
-      showToast(getApiError(err, 'Failed to load conversations.'), 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [channelFilter, selectedId, showToast]);
+    },
+    [channelFilter, showToast]
+  );
 
   useEffect(() => {
-    fetchConversations();
+    fetchConversations({ silent: false });
+
+    const poll = () => {
+      if (document.visibilityState === 'visible' && !sendingRef.current) {
+        fetchConversations({ silent: true });
+      }
+    };
+
+    const intervalId = setInterval(poll, 3000);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible' && !sendingRef.current) {
+        fetchConversations({ silent: true });
+      }
+    };
+
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
   }, [fetchConversations]);
 
   const activeConv = conversations.find((c) => c._id === selectedId) || null;
+  const activeMsgCount = activeConv?.messages?.length || 0;
+
+  useEffect(() => {
+    if (!activeConv?._id) return;
+    const switchedThread = lastConvIdRef.current !== activeConv._id;
+    const receivedNewMessage = activeMsgCount > lastMsgCountRef.current;
+    if (switchedThread || receivedNewMessage) {
+      chatEndRef.current?.scrollIntoView({ behavior: switchedThread ? 'auto' : 'smooth' });
+    }
+    lastConvIdRef.current = activeConv._id;
+    lastMsgCountRef.current = activeMsgCount;
+  }, [activeConv?._id, activeMsgCount]);
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -316,6 +364,7 @@ export default function AiAssistantPage() {
                     </div>
                   );
                 })}
+                <div ref={chatEndRef} />
               </div>
 
               {/* Quick prompts & composer */}
